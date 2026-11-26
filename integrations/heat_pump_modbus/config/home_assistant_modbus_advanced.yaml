@@ -1,0 +1,498 @@
+# Värmepump Modbus Integration för Home Assistant - AVANCERAD
+# Parafil 2.21.02 KVP värmepump
+#
+# Denna konfiguration inkluderar möjlighet att skriva parametrar
+# (t.ex. ändra temperaturinställningar)
+
+# ============================================================================
+# 1. MODBUS TCP INTEGRATION
+# ============================================================================
+modbus:
+  - name: "värmepump_parafil"
+    type: tcp
+    host: 192.168.1.100  # <-- Uppdatera med värmepumpens IP-adress
+    port: 502
+    delay: 100
+    timeout: 5
+    retries: 3
+    retry_on_empty: true
+
+# ============================================================================
+# 2. INPUT SENSORS - Läsning av temperaturer
+# ============================================================================
+sensor:
+  # --- BRINEVÄXLARE (Värmekälla) ---
+  - platform: modbus
+    name: "Värmepump - Brineväxlare ingång"
+    unique_id: vp_brine_in_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "BRINE_IN_TMP"
+        hub: värmepump_parafil
+        address: 10
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Brineväxlare utgång"
+    unique_id: vp_brine_ut_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "BRINE_UT_TMP"
+        hub: värmepump_parafil
+        address: 11
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- UTETEMPERATUR ---
+  - platform: modbus
+    name: "Värmepump - Utetemperatur"
+    unique_id: vp_ute_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "UTETEMPERATUR"
+        hub: värmepump_parafil
+        address: 15
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Utomhusfläkt temperatur"
+    unique_id: vp_ute_flakt_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "UTE_FLAKT_TMP"
+        hub: värmepump_parafil
+        address: 12
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- VÄRMEPUMPS KONDENSATOR OCH FÖRÅNGARE ---
+  - platform: modbus
+    name: "Värmepump - Kondensatorvätskeut"
+    unique_id: vp_ut_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "VP_UT_TMP"
+        hub: värmepump_parafil
+        address: 17
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Kondensatorvätskereturn"
+    unique_id: vp_in_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "VP_IN_TMP"
+        hub: värmepump_parafil
+        address: 18
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- VARMVATTENBEREDARE ---
+  - platform: modbus
+    name: "Värmepump - Varmvattenbereda tanken"
+    unique_id: vp_vvb_tank_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "VVB_TANK_TMP"
+        hub: värmepump_parafil
+        address: 19
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- FRAMLEDNING ---
+  - platform: modbus
+    name: "Värmepump - Framledning"
+    unique_id: vp_framledning_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "FRAMLEDNING_TMP"
+        hub: värmepump_parafil
+        address: 20
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- LAGERTANKAR ---
+  - platform: modbus
+    name: "Värmepump - Lagringstank 1"
+    unique_id: vp_tank1_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "TANK1_TMP"
+        hub: värmepump_parafil
+        address: 21
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Lagringstank 2"
+    unique_id: vp_tank2_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "TANK2_TMP"
+        hub: värmepump_parafil
+        address: 22
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- SOLPANELER ---
+  - platform: modbus
+    name: "Värmepump - Solpaneler tak"
+    unique_id: vp_sol_tak_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "SOL_TAK_TMP"
+        hub: värmepump_parafil
+        address: 24
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Solpaneler ingång"
+    unique_id: vp_sol_in_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "SOL_IN_TMP"
+        hub: värmepump_parafil
+        address: 25
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Solpaneler utgång"
+    unique_id: vp_sol_ut_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "SOL_UT_TMP"
+        hub: värmepump_parafil
+        address: 26
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- RADIATOR SHUNTAR ---
+  - platform: modbus
+    name: "Värmepump - Radiator tank"
+    unique_id: vp_rad_tank_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "RAD_TANK_TMP"
+        hub: värmepump_parafil
+        address: 27
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- KOMPRESSOR TEMPERATURER ---
+  - platform: modbus
+    name: "Värmepump - Hetgas temperatur"
+    unique_id: vp_hetgas_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "HETGAS_TMP"
+        hub: värmepump_parafil
+        address: 36
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Suggas temperatur"
+    unique_id: vp_suggas_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "SUGGAS_TMP"
+        hub: värmepump_parafil
+        address: 37
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  # --- FRÅNLUFT/TILLUFT ---
+  - platform: modbus
+    name: "Värmepump - Frånluft utgång"
+    unique_id: vp_fjv_ut_fl_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "FJV_UT_FL_TMP"
+        hub: värmepump_parafil
+        address: 38
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Tilluft retur"
+    unique_id: vp_fjv_in_re_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "FJV_IN_RE_TMP"
+        hub: värmepump_parafil
+        address: 39
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+  - platform: modbus
+    name: "Värmepump - Tilluft framledning"
+    unique_id: vp_fjv_in_fl_tmp
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    registers:
+      - name: "FJV_IN_FL_TMP"
+        hub: värmepump_parafil
+        address: 40
+        input_type: input
+        data_type: int16
+        scale: 0.1
+
+# ============================================================================
+# 3. NUMBER ENTITIES - För skriv-bara parametrar (Temperaturinställningar)
+# ============================================================================
+# Dessa låter dig ändra parametrar via Home Assistant UI
+
+number:
+  # Exempel: Måltemperatur för framledning
+  # Uppdatera address baserat på Excel-filen
+  - platform: modbus
+    name: "Värmepump - Måltemperatur Framledning"
+    unique_id: vp_target_framledning_tmp
+    unit_of_measurement: "°C"
+    min_value: 20
+    max_value: 60
+    step: 0.5
+    registers:
+      - name: "TARGET_FRAMLEDNING_TMP"
+        hub: värmepump_parafil
+        address: 100  # <-- UPPDATERA MED RÄTT ADRESS FRÅN EXCEL
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+
+  # Exempel: Måltemperatur för varmvattenberedare
+  - platform: modbus
+    name: "Värmepump - Måltemperatur Varmvatten"
+    unique_id: vp_target_vvb_tmp
+    unit_of_measurement: "°C"
+    min_value: 30
+    max_value: 60
+    step: 1
+    registers:
+      - name: "TARGET_VVB_TMP"
+        hub: värmepump_parafil
+        address: 101  # <-- UPPDATERA MED RÄTT ADRESS FRÅN EXCEL
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+
+# ============================================================================
+# 4. TEMPLATE SENSORS - Beräknade värden
+# ============================================================================
+template:
+  - sensor:
+      # Temperaturskillnader
+      - name: "Värmepump - Temperaturskillnad Brine"
+        unique_id: vp_brine_delta_tmp
+        unit_of_measurement: "°C"
+        state_class: measurement
+        icon: "mdi:delta"
+        state: >
+          {% if states('sensor.varmepump_brinevaxxlare_utgange_c') != 'unknown' and 
+                states('sensor.varmepump_brinevaxxlare_ingange_c') != 'unknown' %}
+            {{ (float(states('sensor.varmepump_brinevaxxlare_utgange_c')) - 
+                float(states('sensor.varmepump_brinevaxxlare_ingange_c')))|round(1) }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "Värmepump - Temperaturskillnad Framledning"
+        unique_id: vp_framledning_delta_tmp
+        unit_of_measurement: "°C"
+        state_class: measurement
+        icon: "mdi:delta"
+        state: >
+          {% if states('sensor.varmepump_kondensatorvatskeut_c') != 'unknown' and 
+                states('sensor.varmepump_kondensatorvatskereturn_c') != 'unknown' %}
+            {{ (float(states('sensor.varmepump_kondensatorvatskeut_c')) - 
+                float(states('sensor.varmepump_kondensatorvatskereturn_c')))|round(1) }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      # Effektivitet indikatorer
+      - name: "Värmepump - Brineströmning OK"
+        unique_id: vp_brine_flow_ok
+        icon: "mdi:water-check"
+        state: >
+          {% if states('sensor.varmepump_temperaturskillnad_brine') != 'unknown' %}
+            {% if float(states('sensor.varmepump_temperaturskillnad_brine')) > 2 %}
+              OK
+            {% elif float(states('sensor.varmepump_temperaturskillnad_brine')) > 0.5 %}
+              Låg
+            {% else %}
+              Lågt/Inget
+            {% endif %}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "Värmepump - Hotvatten OK"
+        unique_id: vp_hotwater_ok
+        icon: "mdi:thermometer-check"
+        state: >
+          {% if states('sensor.varmepump_hetgas_temperatur_c') != 'unknown' %}
+            {% if float(states('sensor.varmepump_hetgas_temperatur_c')) > 50 %}
+              OK
+            {% else %}
+              Lågt
+            {% endif %}
+          {% else %}
+            unknown
+          {% endif %}
+
+# ============================================================================
+# 5. AUTOMATIONS - Övervakning och varningar
+# ============================================================================
+automation:
+  # Låg brinetemperatur - indikerar möjligt problem med värmekällan
+  - alias: "Värmepump - Låg brinetemperatur varning"
+    trigger:
+      platform: numeric_state
+      entity_id: sensor.varmepump_brinevaxxlare_ingange_c
+      below: -15
+      for: "00:05:00"  # 5 minuter
+    action:
+      service: persistent_notification.create
+      data:
+        title: "⚠️ Värmepump Varning"
+        message: |
+          Brineväxlare ingångstemperatur är låg (< -15°C)
+          Detta kan indikera ett problem med värmekällan.
+          Kontrollera brinecirkulationen och frysskydd.
+        notification_id: "vp_brine_low"
+
+  # Högt hetgas - kompressor arbetar hårt
+  - alias: "Värmepump - Högt hetgas varning"
+    trigger:
+      platform: numeric_state
+      entity_id: sensor.varmepump_hetgas_temperatur_c
+      above: 85
+      for: "00:05:00"
+    action:
+      service: persistent_notification.create
+      data:
+        title: "⚠️ Värmepump Varning"
+        message: |
+          Hetgastemperatur är högt (> 85°C)
+          Kompressorn arbetar hårt. Kontrollera köldmedium
+          och att värmekällan fungerar normalt.
+        notification_id: "vp_hetgas_high"
+
+  # Låg framledningstemperatur - värmepumpen kan inte hålla värme
+  - alias: "Värmepump - Låg framledning varning"
+    trigger:
+      platform: numeric_state
+      entity_id: sensor.varmepump_framledning_c
+      below: 30
+      for: "00:10:00"
+    action:
+      service: persistent_notification.create
+      data:
+        title: "⚠️ Värmepump Varning"
+        message: |
+          Framledningstemperaturen är låg (< 30°C)
+          Värmepumpen kan inte hålla önskad värme.
+          Kontrollera värmekällan och inställningar.
+        notification_id: "vp_fl_low"
+
+  # Låg varmvattentemperatur - elkassett kan behövas
+  - alias: "Värmepump - Låg varmvattentemperatur varning"
+    trigger:
+      platform: numeric_state
+      entity_id: sensor.varmepump_varmvattenbereda_tanken_c
+      below: 40
+      for: "00:15:00"
+    action:
+      service: persistent_notification.create
+      data:
+        title: "⚠️ Värmepump Varning"
+        message: |
+          Varmvattentanktemperaturen är låg (< 40°C)
+          Värmepumpen kan inte leverera tillräckligt varmvatten.
+          Elkassetten kan behöva slå in.
+        notification_id: "vp_vvb_low"
+
+# ============================================================================
+# 6. HISTORY STATS - För grafik och statistik
+# ============================================================================
+history_stats:
+  värmepump_driftshöga_temperaturer:
+    entity_id: binary_sensor.varmepump_hetgas_over_80  # Kräver binary_sensor setup
+    state: "on"
+    type: time
+    period:
+      days: 7
+
+# ============================================================================
+# 7. CUSTOM MODBUS MAPPING DOKUMENTATION
+# ============================================================================
+#
+# SÄTT IN YTTERLIGARE PARAMETRAR HÄR BASERAT PÅ DINA BEHOV:
+#
+# Från Excel-filen finns följande kategorier:
+#
+# STATUS & DRIFTSKONTROLL (Register 100-200):
+#   Söka i Excel efter parametrar med datatyp BYTE/WORD
+#   som inte är temperaturer
+#
+# ENERGIRÄKNARE (Möjliga holding registers):
+#   DWORD-parametrar för totala värmeöverföring
+#
+# INSTÄLLNINGAR (Holding registers 1000-2000):
+#   Värmepumpens konfigurerbara parametrar
+#   Min/Max värden är angivna i Excel
+#
+# För att lägga till fler registrar:
+# 1. Öppna heat_pump_params.json
+# 2. Hitta rätt Modbus-adress
+# 3. Skapa motsvarande sensor/number-entitet
+# 4. Uppdatera denna YAML-fil
+#
+# VIKTIGT: 
+# - Verifiera data_type (SWORD=signed int, BYTE=digital)
+# - Uppdatera scale-faktor enligt Excel
+# - Sätt input_type korrekt (input=read-only, holding=writable)
+#
+# ============================================================================
