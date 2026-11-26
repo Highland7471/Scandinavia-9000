@@ -24,7 +24,7 @@ except ImportError:
     sys.exit(1)
 
 # Ladda parameterdefinitioner
-params_file = Path(__file__).parent / "heat_pump_params.json"
+params_file = Path(__file__).parent.parent / "data" / "heat_pump_params.json"
 if not params_file.exists():
     print(f"Error: Kunde inte hitta {params_file}")
     sys.exit(1)

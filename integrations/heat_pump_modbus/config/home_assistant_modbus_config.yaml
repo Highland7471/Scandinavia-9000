@@ -10,12 +10,13 @@
 modbus:
   - name: "värmepump_parafil"
     type: tcp
-    host: 192.168.1.100  # <-- Uppdatera med värmepumpens IP-adress
+    host: 192.168.50.230  # Värmepumpens IP-adress
     port: 502            # Standard Modbus TCP port
     delay: 100           # Fördröjning mellan requests (ms)
     timeout: 5           # Timeout för förfrågan (sekunder)
     retries: 3           # Antal försök innan fel
     retry_on_empty: true # Försök igen om tom respons
+    slave: 127           # Modbus slave ID
 
 # ============================================================================
 # 2. SENSOR DEFINITIONS - Läsning av temperaturer och status
