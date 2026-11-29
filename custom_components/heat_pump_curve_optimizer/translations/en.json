@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heat pump curve recommendations",
+        "description": "Choose the inputs. This integration provides advice only and never changes the heat pump.",
+        "data": {
+          "name": "Name",
+          "thermostats": "Room thermostats",
+          "outdoor_temp_entity": "Outdoor temperature",
+          "supply_temp_entity": "Actual supply temperature",
+          "curve_slope_entity": "Curve setting at 0 °C outdoor",
+          "room_level_entity": "Curve parallel offset / room level",
+          "calculation_interval_hours": "Recommendation interval (hours)",
+          "room_temperature_guardrail": "Other-room temperature guardrail (°C)"
+        },
+        "data_description": {
+          "thermostats": "Each thermostat must provide its own current and target temperature.",
+          "curve_slope_entity": "This sets the flow-temperature target at 0 °C outdoor and shapes the curve.",
+          "room_level_entity": "This shifts the curve in parallel. With a room sensor, it also represents the desired room temperature.",
+          "calculation_interval_hours": "Recalculate on startup, then at the selected interval.",
+          "room_temperature_guardrail": "A curve reduction is blocked if another valid room is colder than its target by more than this amount."
+        }
+      }
+    },
+    "error": {
+      "thermostats_required": "Choose at least one thermostat.",
+      "guardrail_invalid": "Set the other-room temperature guardrail from 0.5 to 5 °C in 0.5 °C steps."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "recommended_slope": {
+        "name": "Recommended curve setting at 0 °C outdoor"
+      },
+      "recommendation_status": {
+        "name": "Curve recommendation status",
+        "state": {
+          "raise": "Raise",
+          "lower": "Lower",
+          "hold": "Keep unchanged",
+          "insufficient_data": "Insufficient data"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Curve recommendation inputs",
+        "description": "This integration provides advice only and never changes the heat pump.",
+        "data": {
+          "thermostats": "Room thermostats",
+          "outdoor_temp_entity": "Outdoor temperature",
+          "supply_temp_entity": "Actual supply temperature",
+          "curve_slope_entity": "Curve setting at 0 °C outdoor",
+          "room_level_entity": "Curve parallel offset / room level",
+          "calculation_interval_hours": "Recommendation interval (hours)",
+          "room_temperature_guardrail": "Other-room temperature guardrail (°C)"
+        },
+        "data_description": {
+          "thermostats": "Each thermostat must provide its own current and target temperature.",
+          "curve_slope_entity": "This sets the flow-temperature target at 0 °C outdoor and shapes the curve.",
+          "room_level_entity": "This shifts the curve in parallel. With a room sensor, it also represents the desired room temperature.",
+          "calculation_interval_hours": "Recalculate on startup, then at the selected interval.",
+          "room_temperature_guardrail": "A curve reduction is blocked if another valid room is colder than its target by more than this amount."
+        }
+      }
+    },
+    "error": {
+      "thermostats_required": "Choose at least one thermostat.",
+      "guardrail_invalid": "Set the other-room temperature guardrail from 0.5 to 5 °C in 0.5 °C steps."
+    }
+  }
+}

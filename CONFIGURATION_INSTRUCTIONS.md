@@ -1,90 +1,46 @@
-# 🔧 Så här konfigurerar du rumsensorer
+# Konfigurera Heat Pump Curve Optimizer
 
-## ✨ NYT! Options Flow (Enklast)
+Integrationen ger endast rekommendationer. Den ändrar inte värmepumpens
+inställningar eller termostater.
 
-Efter att integrationet är installerat och startat, kan du uppdatera inställningarna direkt från HA utan att göra om hela konfigurationen:
+1. Öppna **Inställningar → Enheter och tjänster** i Home Assistant.
+2. Lägg till **Heat Pump Curve Optimizer**, eller välj **Konfigurera** för en
+   befintlig installation.
+3. Välj minst en rumstermostat. Varje termostat måste ha aktuell temperatur och
+   sitt eget börvärde i °C.
+4. Välj sensorer för utetemperatur, faktisk framledningstemperatur, aktuell
+   aktuellt kurvvärde vid 0 °C utomhus och värmekurvans rumsnivå. Temperaturerna måste
+   anges i °C. `VP_VS1_KURVA_LUTNING` anger framledningens börvärde vid 0 °C
+   utomhus och påverkar kurvans form. `VP_VS1_KURVA_RUM_NIVA`
+   parallellförskjuter kurvan och anger även önskad rumstemperatur när rumsgivare
+   används.
+5. Termostaternas `hvac_action` i Home Assistant används som återkoppling:
+   `idle` betyder inaktiv och `heating` betyder värmer. Ventilöppningssensor
+   behövs inte. En termostat räknas med om temperatur, eget börvärde, status
+   och 48 timmars värmehistorik finns. Rum som saknar tillförlitliga värden
+   utesluts var för sig.
+6. Ställ in beräkningsintervallet. Standard är 48 timmar (varannan dag), med
+   val mellan 24, 48 och 72 timmar. En beräkning görs direkt vid uppstart och
+   därefter enligt valt intervall. Värden läses vid varje beräkning och
+   rekommendationen ligger kvar mellan beräkningarna.
+7. Ställ in temperaturgränsen för övriga rum. Standard är 2 °C och den kan
+   ändras mellan 0,5 och 5 °C i steg om 0,5 °C. Den stoppar en sänkning om ett
+   annat giltigt rum ligger längre under sitt börvärde än gränsen.
 
-### Via Home Assistant UI:
+Integrationen mäter hur stor del av de senaste 48 timmarna varje termostat
+har haft status `heating`. Rummet med högst värmeandel prioriteras. Om det
+rummet är mer än 0,5 °C under sitt mål höjs kurvvärdet vid 0 °C ett steg. Om
+det är mer än 0,5 °C över sitt mål sänks värdet ett steg. När temperaturen
+ligger inom ±0,5 °C sänks värdet om termostaten värmt mindre än 90 % av tiden;
+annars behålls det. En annan giltig termostat hindrar en sänkning om dess rum
+ligger mer än den inställda temperaturgränsen under målet.
 
-1. 🏠 Öppna **Home Assistant**
-2. ⚙️ Gå till **Settings → Devices & Services**
-3. 🔎 Sök efter **"Heat Pump Curve Optimizer"**
-4. 🖱️ Klicka på **"Configure"** (den vita knappen)
+Vid uppstart importeras tillgänglig termostathistorik från Home Assistant
+Recorder. Integrationens sparade historik används som reserv. Rekommendationer
+är otillgängliga tills en termostat har komplett, giltig 48-timmarshistorik.
+Statusens attribut visar
+prioriterat rum, uppmätt värmeandel, indata och orsaker till att rum uteslutits.
+Ute-, framlednings- och rumsnivåtemperatur visas som diagnostik.
 
-Då får du en form med **dropdownlistor** för:
-- ✅ **Värmepump/Termostat** (vilken värmepump vill du optimera?)
-- ✅ **Uttemperatursensor** (väder/SMHI-sensor)
-- ✅ **Rumsensorer** (håll Ctrl+click för att välja flera)
-- ✅ **Styrda entiteter** (vilka number/climate-entiteter ska kurvan styra?)
-- ✅ **Avancerade inställningar** (temp-gränser, optimeringsläge, uppdateringsintervall)
-
----
-
-## 📋 Dina tillgängliga enheter
-
-### 🌡️ **Termostater** (värmepumpar/värme):
-- termostat Hall
-- termostat Vardagsrum norr
-- termostat TV rum
-- termostat Syrum
-- termostat Sovrum
-- Fläktkonvektor kök
-- termostat Vardagsrum söder
-- termostat Christer
-- VP_radiator_stopp-clim (värmepump)
-
-### 🌡️ **Sensorer du kan välja** (temperature-domänen):
-Integrationet söker automatiskt efter alla sensorer med device_class="temperature".
-Du kan välja vilka som helst från dropdownlistan!
-
-### 📍 **Rum/områden du har**:
-- Hall
-- Christers rum
-- Sovrum
-- Syrum
-- Clara
-- Tvättsbåda
-- Vardagsrum
-- Kök
-- Utomhus
-- Och andra...
-
----
-
-## 🎯 Exempel-setup
-
-```
-Värmepump:          VP_radiator_stopp-clim
-                    eller termostat Hall
-
-Uttemperatur:       sensor från weather.hem
-                    eller SMHI-integration
-
-Rumsensorer:        Välj 3-5 stycken från dina termostat/sensorer
-                    t.ex:
-                    - termostat Vardagsrum söder (för söder)
-                    - termostat Sovrum (för sömn)
-                    - termostat Kök (för aktivitet)
-
-Styrda entiteter:   number.heat_pump_target_temperature
-                    eller climate.värmepumpens_entity
-                    
-Optimeringsläge:    "balanced" (för både komfort och effektivitet)
-```
-
----
-
-## 💡 Tips
-
-1. **Välj rätt värmepump**: Se till att det är en climate-entitet med device_class="heat_pump"
-2. **Minst 3 sensorer**: Ju fler rumsensorer, desto bättre kurv-optimering
-3. **Auto-kontroll**: Låt integrationet själv justera värmepumpens kurva
-4. **Uppdateringsintervall**: 300 sekunder (5 min) är en bra start
-
----
-
-## ❓ Frågor?
-
-- Se dina sensorer i **Developer Tools → States** i HA
-- Filtrera på `sensor.` eller `climate.` för att hitta entiteter
-- Kopiera entity_id:t från States-vyn
+Äldre konfigurationer behöver kompletteras med de nya valen under
+**Konfigurera**. Gamla inställningar för automatisk styrning används inte.

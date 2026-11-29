@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Rekommendationer för värmekurvan",
+        "description": "Välj indata. Integrationen ger endast rekommendationer och ändrar aldrig värmepumpen.",
+        "data": {
+          "name": "Namn",
+          "thermostats": "Rumstermostater",
+          "outdoor_temp_entity": "Utetemperatur",
+          "supply_temp_entity": "Faktisk framledningstemperatur",
+          "curve_slope_entity": "Kurvvärde vid 0 °C utomhus",
+          "room_level_entity": "Parallellförskjutning / rumsnivå",
+          "calculation_interval_hours": "Intervall för rekommendation (timmar)",
+          "room_temperature_guardrail": "Temperaturgräns för övriga rum (°C)"
+        },
+        "data_description": {
+          "thermostats": "Varje termostat måste ha en aktuell temperatur och ett eget börvärde.",
+          "curve_slope_entity": "Anger framledningens börvärde vid 0 °C utomhus och påverkar kurvans form.",
+          "room_level_entity": "Parallellförskjuter kurvan. Med rumsgivare anger den även önskad rumstemperatur.",
+          "calculation_interval_hours": "Beräkna vid uppstart och därefter med valt intervall.",
+          "room_temperature_guardrail": "En sänkning stoppas om ett annat giltigt rum ligger mer än detta antal grader under sitt börvärde."
+        }
+      }
+    },
+    "error": {
+      "thermostats_required": "Välj minst en termostat.",
+      "guardrail_invalid": "Ange en temperaturgräns mellan 0,5 och 5 °C i steg om 0,5 °C."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "recommended_slope": {
+        "name": "Rekommenderat kurvvärde vid 0 °C utomhus"
+      },
+      "recommendation_status": {
+        "name": "Status för kurvrekommendation",
+        "state": {
+          "raise": "Höj",
+          "lower": "Sänk",
+          "hold": "Behåll",
+          "insufficient_data": "Otillräckliga data"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Indata för värmekurvan",
+        "description": "Integrationen ger endast rekommendationer och ändrar aldrig värmepumpen.",
+        "data": {
+          "thermostats": "Rumstermostater",
+          "outdoor_temp_entity": "Utetemperatur",
+          "supply_temp_entity": "Faktisk framledningstemperatur",
+          "curve_slope_entity": "Kurvvärde vid 0 °C utomhus",
+          "room_level_entity": "Parallellförskjutning / rumsnivå",
+          "calculation_interval_hours": "Intervall för rekommendation (timmar)",
+          "room_temperature_guardrail": "Temperaturgräns för övriga rum (°C)"
+        },
+        "data_description": {
+          "thermostats": "Varje termostat måste ha en aktuell temperatur och ett eget börvärde.",
+          "curve_slope_entity": "Anger framledningens börvärde vid 0 °C utomhus och påverkar kurvans form.",
+          "room_level_entity": "Parallellförskjuter kurvan. Med rumsgivare anger den även önskad rumstemperatur.",
+          "calculation_interval_hours": "Beräkna vid uppstart och därefter med valt intervall.",
+          "room_temperature_guardrail": "En sänkning stoppas om ett annat giltigt rum ligger mer än detta antal grader under sitt börvärde."
+        }
+      }
+    },
+    "error": {
+      "thermostats_required": "Välj minst en termostat.",
+      "guardrail_invalid": "Ange en temperaturgräns mellan 0,5 och 5 °C i steg om 0,5 °C."
+    }
+  }
+}

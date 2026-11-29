@@ -1,0 +1,94 @@
+"""Read-only recommendation and diagnostic sensors."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN, HEATING_HISTORY_HOURS, TARGET_HEATING_FRACTION
+from .coordinator import CurveCoordinator
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    """Create recommendation and status sensors."""
+    coordinator: CurveCoordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([CurveRecommendation(coordinator, entry), CurveStatus(coordinator, entry)])
+
+
+class CurveRecommendation(CoordinatorEntity[CurveCoordinator], SensorEntity):
+    """A suggested slope which is never written to the pump."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "recommended_slope"
+
+    def __init__(self, coordinator: CurveCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_recommended_slope"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.recommendation is not None
+
+    @property
+    def native_value(self) -> float | None:
+        recommendation = self.coordinator.data.recommendation
+        return recommendation.slope if recommendation else None
+
+
+class CurveStatus(CoordinatorEntity[CurveCoordinator], SensorEntity):
+    """Describe the advice and which inputs were used."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "recommendation_status"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["raise", "lower", "hold", "insufficient_data"]
+
+    def __init__(self, coordinator: CurveCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_recommendation_status"
+
+    @property
+    def native_value(self) -> str:
+        recommendation = self.coordinator.data.recommendation
+        return recommendation.direction if recommendation else "insufficient_data"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data
+        recommendation = data.recommendation
+        return {
+            "mode": recommendation.mode if recommendation else None,
+            "issues": data.issues,
+            "outdoor_temperature": data.outdoor,
+            "supply_temperature": data.supply,
+            "current_slope": data.slope,
+            "rooms": {
+                room.entity_id: {
+                    "temperature": room.current,
+                    "target": room.target,
+                    "heating_hours": room.heating_seconds / 3600,
+                    "heating_fraction": room.heating_fraction,
+                }
+                for room in data.rooms
+            },
+            "room_level_at_zero_outdoor": data.room_level,
+            "calculation_interval_hours": data.calculation_interval_hours,
+            "heating_history_window_hours": HEATING_HISTORY_HOURS,
+            "heating_history_coverage_hours": data.heating_history_coverage_hours,
+            "target_heating_fraction": TARGET_HEATING_FRACTION,
+            "room_temperature_guardrail": data.room_temperature_guardrail,
+            "priority_room": recommendation.priority_room if recommendation else None,
+            "priority_heating_fraction": (
+                recommendation.priority_heating_fraction if recommendation else None
+            ),
+            "thermostat_actions": {
+                room.entity_id: room.hvac_action for room in data.rooms
+            },
+        }

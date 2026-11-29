@@ -1,6 +1,6 @@
 {
-  "name": "Scandinavia 9000 Kurva",
+  "name": "Heat Pump Curve Optimizer",
   "content_in_root": false,
   "render_readme": true,
-  "homeassistant": "2024.1.0"
+  "homeassistant": "2026.11.0"
 }
