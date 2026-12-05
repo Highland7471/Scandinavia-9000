@@ -160,7 +160,7 @@ class VarmekurvaCard extends HTMLElement {
       ${outdoor !== null && (outdoor < minX || outdoor > maxX)
         ? "<p>Aktuell utetemperatur ligger utanför diagrammets område.</p>" : ""}
       ${this.config.status && Object.keys(rooms).length > 0
-        ? `<p>Värmeläge senaste 48 h: ${formatPercent(Object.values(rooms)[Object.keys(rooms).indexOf(priorityRoom)] ? Object.values(rooms)[Object.keys(rooms).indexOf(priorityRoom)].heating_fraction : 0)}</p>
+        ? `<p>Värmeläge senaste 48 h: ${formatPercent(rooms[priorityRoom]?.heating_fraction || 0)}</p>
            <p>Värmeläge per övervakad termostat (senaste 48 h):</p>
            <div class="thermostat-list">
              ${Object.entries(rooms).map(([entityId, data]) => {
