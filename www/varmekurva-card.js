@@ -78,9 +78,9 @@ class VarmekurvaCard extends HTMLElement {
           .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
           .values { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-top: 10px; }
           .thermostat-list { font-size: 12px; margin-top: 8px; color: var(--secondary-text-color); }
-          .thermostat-row { padding: 4px 0; }
-          .thermostat-name { display: inline; }
-          .thermostat-percent { display: inline; margin-left: 8px; }
+          .thermostat-row { padding: 4px 0; word-break: break-word; }
+          .thermostat-name { display: inline; word-break: break-word; }
+          .thermostat-percent { display: inline; margin-left: 1px; word-break: break-word; }
         </style>
         <ha-card><h2>Värmekurva</h2>${content}</ha-card>`;
     };
