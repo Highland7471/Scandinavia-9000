@@ -1,4 +1,4 @@
-class VarmekurvaCard extends HTMLElement {
+﻿class VarmekurvaCard extends HTMLElement {
   setConfig(config) {
     const required = ["lutning", "niva", "ute", "tank", "borvarde", "radiatorstopp"];
     const missing = required.filter((key) => !config[key]);
@@ -21,7 +21,6 @@ class VarmekurvaCard extends HTMLElement {
     };
     const slope = read("lutning");
     let level = read("niva");
-    // If niva is not a numeric sensor, try to read room_level_at_zero_outdoor from status
     if (level === null && this.config.status) {
       const status = hass.states[this.config.status];
       level = Number(status?.attributes?.room_level_at_zero_outdoor);
@@ -38,7 +37,8 @@ class VarmekurvaCard extends HTMLElement {
       ? hass.states[priorityRoom]?.attributes?.friendly_name || priorityRoom
       : null;
     const rooms = status?.attributes?.rooms || {};
-    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, JSON.stringify(rooms)];
+    const roomCount = Object.keys(rooms).length;
+    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, roomCount, JSON.stringify(rooms)];
     if (this.lastValues && values.every((value, i) => value === this.lastValues[i])) return;
     this.lastValues = values;
     this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom });
@@ -78,7 +78,7 @@ class VarmekurvaCard extends HTMLElement {
           .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
           .values { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-top: 10px; }
           .thermostat-list { font-size: 12px; margin-top: 8px; color: var(--secondary-text-color); }
-          .thermostat-row { padding: 4px 0; display: flex; gap: 0.5em; }
+          .thermostat-row { display: flex; gap: 0.5em; padding: 4px 0; }
           .thermostat-name { }
           .thermostat-percent { }
         </style>
@@ -133,6 +133,22 @@ class VarmekurvaCard extends HTMLElement {
     ).join(" ");
     const currentCurvePath = makeCurvePath(slope);
     const recommendedCurvePath = recommended === null ? "" : makeCurvePath(recommended);
+    
+    let thermostatListHtml = "";
+    if (this.config.status && Object.keys(rooms).length > 0) {
+      const priorityHeatingFraction = rooms[priorityRoom]?.heating_fraction ?? 0;
+      thermostatListHtml = `
+        <p>Värmeläge senaste 48 h: ${formatPercent(priorityHeatingFraction)}</p>
+        <p>Värmeläge per övervakad termostat (senaste 48 h):</p>
+        <div class="thermostat-list">
+          ${Object.entries(rooms).map(([entityId, data]) => {
+            const entity = hass?.states[entityId];
+            const name = entity?.attributes?.friendly_name || entityId;
+            return `<div class="thermostat-row"><span class="thermostat-name">${escapeHtml(name)}</span><span class="thermostat-percent">${formatPercent(data.heating_fraction)}</span></div>`;
+          }).join("")}
+        </div>`;
+    }
+    
     card(`
       <p>Aktuell och rekommenderad kurva enligt angiven formel fram till radiatorstoppet. Knäckpunkter och begränsningar ingår inte.</p>
       <svg viewBox="0 0 490 285" role="img" aria-label="Aktuell och rekommenderad värmekurva med aktuell tanktemperatur och framledningens börvärde">
@@ -159,17 +175,7 @@ class VarmekurvaCard extends HTMLElement {
         ? `<p>Styrande termostat: ${escapeHtml(priorityThermostat || "saknas")}</p>` : ""}
       ${outdoor !== null && (outdoor < minX || outdoor > maxX)
         ? "<p>Aktuell utetemperatur ligger utanför diagrammets område.</p>" : ""}
-      ${this.config.status && Object.keys(rooms).length > 0
-        ? `<p>Värmeläge senaste 48 h: ${formatPercent(rooms[priorityRoom]?.heating_fraction || 0)}</p>
-           <p>Värmeläge per övervakad termostat (senaste 48 h):</p>
-           <div class="thermostat-list">
-             ${Object.entries(rooms).map(([entityId, data]) => {
-              const entity = hass?.states[entityId];
-              const name = entity?.attributes?.friendly_name || entityId;
-              return `<div class="thermostat-row"><span class="thermostat-name">${escapeHtml(name)}</span><span class="thermostat-percent">${formatPercent(data.heating_fraction)}</span></div>`;
-             }).join("")}
-           </div>`
-        : ""}
+      ${thermostatListHtml}
     `);
   }
 
