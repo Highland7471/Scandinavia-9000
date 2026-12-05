@@ -1,4 +1,4 @@
-﻿class VarmekurvaCard extends HTMLElement {
+class VarmekurvaCard extends HTMLElement {
   setConfig(config) {
     const required = ["lutning", "niva", "ute", "tank", "borvarde", "radiatorstopp"];
     const missing = required.filter((key) => !config[key]);
@@ -78,9 +78,9 @@
           .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
           .values { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-top: 10px; }
           .thermostat-list { font-size: 12px; margin-top: 8px; color: var(--secondary-text-color); }
-          .thermostat-row { display: flex; gap: 0.5em; padding: 4px 0; }
-          .thermostat-name { }
-          .thermostat-percent { }
+          .thermostat-row { display: flex; align-items: center; padding: 4px 0; }
+          .thermostat-name { flex: 1; }
+          .thermostat-percent { margin-left: 0.5em; white-space: nowrap; }
         </style>
         <ha-card><h2>Värmekurva</h2>${content}</ha-card>`;
     };
