@@ -38,7 +38,8 @@ class VarmekurvaCard extends HTMLElement {
       ? hass.states[priorityRoom]?.attributes?.friendly_name || priorityRoom
       : null;
     const rooms = status?.attributes?.rooms || {};
-    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, JSON.stringify(rooms)];
+    const roomsCount = Object.keys(rooms).length;
+    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, JSON.stringify(rooms), roomsCount];
     if (this.lastValues && values.every((value, i) => value === this.lastValues[i])) return;
     this.lastValues = values;
     this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom });
