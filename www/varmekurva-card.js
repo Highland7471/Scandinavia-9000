@@ -31,13 +31,14 @@ class VarmekurvaCard extends HTMLElement {
     const priorityThermostat = typeof priorityRoom === "string" && priorityRoom.trim()
       ? hass.states[priorityRoom]?.attributes?.friendly_name || priorityRoom
       : null;
-    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat];
+    const rooms = status?.attributes?.rooms || {};
+    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, JSON.stringify(rooms)];
     if (this.lastValues && values.every((value, i) => value === this.lastValues[i])) return;
     this.lastValues = values;
-    this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat });
+    this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom });
   }
 
-  render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat }) {
+  render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom }) {
     const format = (value) => value === null ? "saknas" : `${value.toFixed(1).replace(".", ",")} °C`;
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
@@ -46,6 +47,10 @@ class VarmekurvaCard extends HTMLElement {
       '"': "&quot;",
       "'": "&#39;",
     })[character]);
+    const formatPercent = (value) => {
+      if (typeof value !== "number" || !isFinite(value)) return "—";
+      return `${(value * 100).toFixed(1).replace(".", ",")} %`;
+    };
     const card = (content) => {
       this.shadowRoot.innerHTML = `
         <style>
@@ -66,6 +71,10 @@ class VarmekurvaCard extends HTMLElement {
           .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-top: 8px; }
           .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
           .values { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-top: 10px; }
+          .thermostat-list { font-size: 12px; margin-top: 8px; color: var(--secondary-text-color); }
+          .thermostat-row { display: flex; justify-content: space-between; padding: 4px 0; }
+          .thermostat-name { flex: 1; }
+          .thermostat-percent { text-align: right; min-width: 60px; }
         </style>
         <ha-card><h2>Värmekurva</h2>${content}</ha-card>`;
     };
@@ -144,6 +153,17 @@ class VarmekurvaCard extends HTMLElement {
         ? `<p>Styrande termostat: ${escapeHtml(priorityThermostat || "saknas")}</p>` : ""}
       ${outdoor !== null && (outdoor < minX || outdoor > maxX)
         ? "<p>Aktuell utetemperatur ligger utanför diagrammets område.</p>" : ""}
+      ${this.config.status && Object.keys(rooms).length > 0
+        ? `<p>Värmeläge senaste 48 h: ${formatPercent(Object.values(rooms)[Object.keys(rooms).indexOf(priorityRoom)] ? Object.values(rooms)[Object.keys(rooms).indexOf(priorityRoom)].heating_fraction : 0)}</p>
+           <p>Värmeläge per övervakad termostat (senaste 48 h):</p>
+           <div class="thermostat-list">
+             ${Object.entries(rooms).map(([entityId, data]) => {
+              const entity = hass?.states[entityId];
+              const name = entity?.attributes?.friendly_name || entityId;
+              return `<div class="thermostat-row"><span class="thermostat-name">${escapeHtml(name)}</span><span class="thermostat-percent">${formatPercent(data.heating_fraction)}</span></div>`;
+             }).join("")}
+           </div>`
+        : ""}
     `);
   }
 
