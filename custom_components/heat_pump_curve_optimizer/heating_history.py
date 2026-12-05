@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+import logging
 import math
 from typing import Any
+
+_LOGGER = logging.getLogger(__name__)
 
 
 VALID_ACTIONS = frozenset({"idle", "heating"})
@@ -101,8 +104,9 @@ class HeatingHistory:
         start = now - self.window_seconds
         previous_timestamp: float | None = None
         imported = False
+        obs_list = list(observations)
 
-        for raw_timestamp, action in sorted(observations, key=lambda item: item[0]):
+        for raw_timestamp, action in sorted(obs_list, key=lambda item: item[0]):
             timestamp = self._number(raw_timestamp)
             if timestamp is None:
                 continue
@@ -111,15 +115,16 @@ class HeatingHistory:
                 timestamp = max(previous_timestamp, timestamp)
 
             if not imported:
-                action = action if action in VALID_ACTIONS else None
+                # Initialize with None to force first observation to be treated as a transition
                 candidate._entities[entity_id] = _EntityHistory(
-                    timestamp,
-                    action,
-                    timestamp if action == "heating" else None,
+                    observed_since=timestamp,
+                    action=None,
+                    action_since=None,
                 )
                 imported = True
-            else:
-                candidate.record(entity_id, action, timestamp)
+
+            # Always record each observation to properly capture transitions
+            candidate.record(entity_id, action, timestamp)
             previous_timestamp = timestamp
 
         if not imported:
@@ -132,6 +137,17 @@ class HeatingHistory:
             and imported_metrics.coverage_seconds < existing.coverage_seconds
         ):
             return False
+
+        _LOGGER.debug(
+            "Imported heating history for %s: %d observations, "
+            "coverage %.1f h, heating %.1f h (%.1f%%)",
+            entity_id,
+            len(obs_list),
+            imported_metrics.coverage_seconds / 3600,
+            imported_metrics.heating_seconds / 3600,
+            imported_metrics.heating_fraction * 100,
+        )
+
         self._entities[entity_id] = candidate._entities[entity_id]
         return True
 
