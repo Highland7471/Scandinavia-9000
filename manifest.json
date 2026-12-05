@@ -1,0 +1,27 @@
+﻿{
+    "domain":  "heat_pump_curve_optimizer",
+    "config_flow":  true,
+    "version":  "1.1.0",
+    "issue_tracker":  "https://github.com/Highland7471/Scandinavia-9000-kurva/issues",
+    "name":  "Heat Pump Curve Optimizer",
+    "documentation":  "https://github.com/Highland7471/Scandinavia-9000-kurva",
+    "frontend":  {
+                     "varmekurva-card":  {
+                                             "path":  "www/varmekurva-card.js",
+                                             "type":  "custom-card"
+                                         }
+                 },
+    "codeowners":  [
+                       "@Highland7471"
+                   ],
+    "custom_components":  {
+                              "heat_pump_curve_optimizer":  {
+                                                                "path":  "custom_components/heat_pump_curve_optimizer",
+                                                                "version":  "1.1.0",
+                                                                "type":  "integration"
+                                                            }
+                          },
+    "requirements":  [
+
+                     ]
+}
