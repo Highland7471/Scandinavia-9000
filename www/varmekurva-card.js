@@ -20,7 +20,13 @@ class VarmekurvaCard extends HTMLElement {
       return Number.isFinite(value) ? value : null;
     };
     const slope = read("lutning");
-    const level = read("niva");
+    let level = read("niva");
+    // If niva is not a numeric sensor, try to read room_level_at_zero_outdoor from status
+    if (level === null && this.config.status) {
+      const status = hass.states[this.config.status];
+      level = Number(status?.attributes?.room_level_at_zero_outdoor);
+      if (!Number.isFinite(level)) level = null;
+    }
     const outdoor = read("ute");
     const tank = read("tank");
     const target = read("borvarde");
