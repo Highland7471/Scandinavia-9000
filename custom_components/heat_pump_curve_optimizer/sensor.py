@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, HEATING_HISTORY_HOURS, TARGET_HEATING_FRACTION
+from .const import DOMAIN, TARGET_HEATING_FRACTION
 from .coordinator import CurveCoordinator
 
 
@@ -80,7 +80,7 @@ class CurveStatus(CoordinatorEntity[CurveCoordinator], SensorEntity):
             },
             "room_level_at_zero_outdoor": data.room_level,
             "calculation_interval_hours": data.calculation_interval_hours,
-            "heating_history_window_hours": HEATING_HISTORY_HOURS,
+            "heating_history_window_hours": data.calculation_interval_hours,
             "heating_history_coverage_hours": data.heating_history_coverage_hours,
             "target_heating_fraction": TARGET_HEATING_FRACTION,
             "room_temperature_guardrail": data.room_temperature_guardrail,

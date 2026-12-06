@@ -17,17 +17,18 @@ inställningar eller termostater.
 5. Termostaternas `hvac_action` i Home Assistant används som återkoppling:
    `idle` betyder inaktiv och `heating` betyder värmer. Ventilöppningssensor
    behövs inte. En termostat räknas med om temperatur, eget börvärde, status
-   och 48 timmars värmehistorik finns. Rum som saknar tillförlitliga värden
+   och värmehistorik för det valda intervallet finns. Rum som saknar tillförlitliga värden
    utesluts var för sig.
 6. Ställ in beräkningsintervallet. Standard är 48 timmar (varannan dag), med
    val mellan 24, 48 och 72 timmar. En beräkning görs direkt vid uppstart och
    därefter enligt valt intervall. Värden läses vid varje beräkning och
-   rekommendationen ligger kvar mellan beräkningarna.
+   rekommendationen ligger kvar mellan beräkningarna. Samma intervall styr
+   hur långt tillbaka värmehistoriken beräknas.
 7. Ställ in temperaturgränsen för övriga rum. Standard är 2 °C och den kan
    ändras mellan 0,5 och 5 °C i steg om 0,5 °C. Den stoppar en sänkning om ett
    annat giltigt rum ligger längre under sitt börvärde än gränsen.
 
-Integrationen mäter hur stor del av de senaste 48 timmarna varje termostat
+Integrationen mäter hur stor del av det valda intervallet varje termostat
 har haft status `heating`. Rummet med högst värmeandel prioriteras. Om det
 rummet är mer än 0,5 °C under sitt mål höjs kurvvärdet vid 0 °C ett steg. Om
 det är mer än 0,5 °C över sitt mål sänks värdet ett steg. När temperaturen
@@ -37,7 +38,9 @@ ligger mer än den inställda temperaturgränsen under målet.
 
 Vid uppstart importeras tillgänglig termostathistorik från Home Assistant
 Recorder. Integrationens sparade historik används som reserv. Rekommendationer
-är otillgängliga tills en termostat har komplett, giltig 48-timmarshistorik.
+är otillgängliga tills en termostat har komplett, giltig historik för det valda
+intervallet. Integrationen sparar upp till 72 timmar; när intervallet ökas kan
+det behövas mer tid innan tillräcklig historik finns.
 Statusens attribut visar
 prioriterat rum, uppmätt värmeandel, indata och orsaker till att rum uteslutits.
 Ute-, framlednings- och rumsnivåtemperatur visas som diagnostik.

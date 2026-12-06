@@ -18,7 +18,7 @@
           "thermostats": "Varje termostat måste ha en aktuell temperatur och ett eget börvärde.",
           "curve_slope_entity": "Anger framledningens börvärde vid 0 °C utomhus och påverkar kurvans form.",
           "room_level_entity": "Parallellförskjuter kurvan. Med rumsgivare anger den även önskad rumstemperatur.",
-          "calculation_interval_hours": "Beräkna vid uppstart och därefter med valt intervall.",
+          "calculation_interval_hours": "Beräkna vid uppstart och därefter med valt intervall. Värmehistoriken använder samma intervall.",
           "room_temperature_guardrail": "En sänkning stoppas om ett annat giltigt rum ligger mer än detta antal grader under sitt börvärde."
         }
       }
@@ -62,7 +62,7 @@
           "thermostats": "Varje termostat måste ha en aktuell temperatur och ett eget börvärde.",
           "curve_slope_entity": "Anger framledningens börvärde vid 0 °C utomhus och påverkar kurvans form.",
           "room_level_entity": "Parallellförskjuter kurvan. Med rumsgivare anger den även önskad rumstemperatur.",
-          "calculation_interval_hours": "Beräkna vid uppstart och därefter med valt intervall.",
+          "calculation_interval_hours": "Beräkna vid uppstart och därefter med valt intervall. Värmehistoriken använder samma intervall.",
           "room_temperature_guardrail": "En sänkning stoppas om ett annat giltigt rum ligger mer än detta antal grader under sitt börvärde."
         }
       }

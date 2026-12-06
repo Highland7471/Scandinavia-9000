@@ -14,13 +14,13 @@ Select one or more room thermostats, an outdoor temperature sensor, an actual
 supply temperature sensor, the curve setting at 0 °C outdoor and the curve's
 room-level setting. Temperatures must be in °C. A thermostat is included only
 when its current temperature, target, `hvac_action` (`idle` or `heating`) and
-48-hour heating history are available. Rooms without usable data are excluded
+the configured heating-history window are available. Rooms without usable data are excluded
 individually; if no rooms qualify, the recommendation reports insufficient
 data. `VP_VS1_KURVA_LUTNING` sets the flow-temperature target at 0 °C outdoor
 and shapes the curve. `VP_VS1_KURVA_RUM_NIVA` shifts the curve in parallel;
 when a room sensor is enabled, it also represents the desired room temperature.
 
-The integration tracks each thermostat's heating time over a rolling 48-hour
+The integration tracks each thermostat's heating time over a rolling configured
 window and selects the room with the highest heating share as the priority
 room. For that room, the recommendation increases the 0 °C curve setting by
 one if it is more than 0.5 °C below target, decreases it by one if it is more
@@ -38,11 +38,13 @@ The recommendation and status appear as sensors. Status attributes include
 the selected priority room, measured heating shares, inputs and any reasons
 for excluding rooms. At startup, the integration imports available thermostat
 history from Home Assistant Recorder; persisted integration history is retained
-as a fallback. Rooms without a complete, valid 48-hour window remain excluded.
+as a fallback. Rooms without a complete, valid configured window remain excluded.
 History is persisted across Home Assistant restarts. After startup,
 recommendations are recalculated at the configured interval (24, 48 or 72
-hours); the default is 48 hours. The last recommendation remains visible
-between calculations.
+hours); the default is 48 hours. The same interval determines the heating
+history used for each recommendation. The integration retains up to 72 hours
+of history; when increasing the interval, rooms remain excluded until enough
+valid history is available. The last recommendation remains visible between calculations.
 
 Existing installations of the older optimizer must open **Configure** and
 select the new inputs. Old automatic-control settings are not used; the old

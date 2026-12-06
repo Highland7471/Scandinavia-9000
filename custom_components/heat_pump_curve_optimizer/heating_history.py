@@ -8,6 +8,8 @@ import logging
 import math
 from typing import Any
 
+from .const import LEGACY_HEATING_HISTORY_HOURS
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -47,6 +49,9 @@ class HeatingHistory:
         raw_entities = data.get("entities")
         if saved_at is None or not isinstance(raw_entities, dict):
             return
+        retained_seconds = self._number(data.get("window_seconds"))
+        if retained_seconds is None or retained_seconds <= 0:
+            retained_seconds = LEGACY_HEATING_HISTORY_HOURS * 3600
         self._saved_at = saved_at
         for entity_id, raw in raw_entities.items():
             if not isinstance(entity_id, str) or not isinstance(raw, dict):
@@ -70,7 +75,7 @@ class HeatingHistory:
                     if start is not None and end is not None and end >= start:
                         intervals.append((start, end))
             self._entities[entity_id] = _EntityHistory(
-                observed_since,
+                max(observed_since, saved_at - retained_seconds),
                 action,
                 action_since if action == "heating" else None,
                 intervals,
@@ -168,15 +173,19 @@ class HeatingHistory:
         return True
 
     def metrics(
-        self, entity_id: str, now: float, *, require_full_window: bool = True
+        self, entity_id: str, now: float, *, require_full_window: bool = True,
+        window_seconds: float | None = None,
     ) -> HeatingMetrics | None:
         """Return metrics only when the action has been observable for the window."""
+        window = self.window_seconds if window_seconds is None else window_seconds
+        if not 0 < window <= self.window_seconds:
+            raise ValueError("Requested history window exceeds retained history")
         history = self._entities.get(entity_id)
         if history is None or history.action not in VALID_ACTIONS:
             return None
-        start = max(now - self.window_seconds, history.observed_since)
+        start = max(now - window, history.observed_since)
         coverage = now - start
-        if coverage <= 0 or (require_full_window and coverage < self.window_seconds):
+        if coverage <= 0 or (require_full_window and coverage < window):
             return None
         heating = sum(
             max(0.0, min(end, now) - max(begin, start))
@@ -201,6 +210,7 @@ class HeatingHistory:
         self._saved_at = now
         return {
             "saved_at": now,
+            "window_seconds": self.window_seconds,
             "entities": {
                 entity_id: {
                     "observed_since": history.observed_since,

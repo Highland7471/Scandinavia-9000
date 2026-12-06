@@ -32,19 +32,20 @@ class VarmekurvaCard extends HTMLElement {
     const stop = read("radiatorstopp", "temperature");
     const recommended = read("rekommenderad");
     const status = this.config.status ? hass.states[this.config.status] : null;
+    const historyWindow = status?.attributes?.heating_history_window_hours;
     const priorityRoom = status?.attributes?.priority_room;
     const priorityThermostat = typeof priorityRoom === "string" && priorityRoom.trim()
       ? hass.states[priorityRoom]?.attributes?.friendly_name || priorityRoom
       : null;
     const rooms = status?.attributes?.rooms || {};
     const roomCount = Object.keys(rooms).length;
-    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, roomCount, JSON.stringify(rooms)];
+    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, roomCount, historyWindow, JSON.stringify(rooms)];
     if (this.lastValues && values.every((value, i) => value === this.lastValues[i])) return;
     this.lastValues = values;
-    this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom });
+    this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom, historyWindow });
   }
 
-  render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom }) {
+  render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom, historyWindow }) {
     const format = (value) => value === null ? "saknas" : `${value.toFixed(1).replace(".", ",")} °C`;
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
@@ -137,9 +138,11 @@ class VarmekurvaCard extends HTMLElement {
     let thermostatListHtml = "";
     if (this.config.status && Object.keys(rooms).length > 0) {
       const priorityHeatingFraction = rooms[priorityRoom]?.heating_fraction ?? 0;
+      const period = typeof historyWindow === "number" && Number.isFinite(historyWindow) && historyWindow > 0
+        ? `senaste ${historyWindow} h` : "period saknas";
       thermostatListHtml = `
-        <p>Värmeläge senaste 48 h: ${formatPercent(priorityHeatingFraction)}</p>
-        <p>Värmeläge per övervakad termostat (senaste 48 h):</p>
+        <p>Värmeläge ${period}: ${formatPercent(priorityHeatingFraction)}</p>
+        <p>Värmeläge per övervakad termostat (${period}):</p>
         <div class="thermostat-list">
           ${Object.entries(rooms).map(([entityId, data]) => {
             const entity = hass?.states[entityId];

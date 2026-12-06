@@ -18,7 +18,7 @@
           "thermostats": "Each thermostat must provide its own current and target temperature.",
           "curve_slope_entity": "This sets the flow-temperature target at 0 °C outdoor and shapes the curve.",
           "room_level_entity": "This shifts the curve in parallel. With a room sensor, it also represents the desired room temperature.",
-          "calculation_interval_hours": "Recalculate on startup, then at the selected interval.",
+          "calculation_interval_hours": "Recalculate on startup, then at the selected interval. Heating history uses the same interval.",
           "room_temperature_guardrail": "A curve reduction is blocked if another valid room is colder than its target by more than this amount."
         }
       }
@@ -62,7 +62,7 @@
           "thermostats": "Each thermostat must provide its own current and target temperature.",
           "curve_slope_entity": "This sets the flow-temperature target at 0 °C outdoor and shapes the curve.",
           "room_level_entity": "This shifts the curve in parallel. With a room sensor, it also represents the desired room temperature.",
-          "calculation_interval_hours": "Recalculate on startup, then at the selected interval.",
+          "calculation_interval_hours": "Recalculate on startup, then at the selected interval. Heating history uses the same interval.",
           "room_temperature_guardrail": "A curve reduction is blocked if another valid room is colder than its target by more than this amount."
         }
       }

@@ -29,7 +29,7 @@ from .config_flow import (
 from .const import (
     DEFAULT_ROOM_TEMPERATURE_GUARDRAIL,
     DOMAIN,
-    HEATING_HISTORY_HOURS,
+    MAX_HEATING_HISTORY_HOURS,
     ROOM_TEMPERATURE_GUARDRAIL,
     TARGET_HEATING_FRACTION,
 )
@@ -86,7 +86,7 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
         self.tracked_entity_ids = list(
             dict.fromkeys([*self.thermostat_ids, *self.input_entity_ids])
         )
-        self.heating_history = HeatingHistory(HEATING_HISTORY_HOURS * 3600)
+        self.heating_history = HeatingHistory(MAX_HEATING_HISTORY_HOURS * 3600)
         self._thermostats_seen_available: set[str] = set()
         self._history_store = Store(
             hass, 1, f"{DOMAIN}_{entry.entry_id}_heating_history"
@@ -272,12 +272,15 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
             if action is None:
                 issues.append(f"thermostat_action_unavailable:{entity_id}")
                 continue
-            metrics = self.heating_history.metrics(entity_id, now, require_full_window=False)
+            metrics = self.heating_history.metrics(
+                entity_id, now, require_full_window=False,
+                window_seconds=self.calculation_interval_hours * 3600,
+            )
             if metrics is None:
                 issues.append(f"thermostat_heating_history_unavailable:{entity_id}")
                 continue
             coverage_hours[entity_id] = metrics.coverage_seconds / 3600
-            if metrics.coverage_seconds < self.heating_history.window_seconds:
+            if metrics.coverage_seconds < self.calculation_interval_hours * 3600:
                 issues.append(f"thermostat_heating_history_incomplete:{entity_id}")
                 continue
             rooms.append(Room(

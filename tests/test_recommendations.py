@@ -374,7 +374,9 @@ class CoordinatorTests(unittest.TestCase):
             asyncio.run(instance.async_initialize())
             get_history.assert_called_once()
 
-        metrics = instance.heating_history.metrics("climate.a", now.timestamp())
+        metrics = instance.heating_history.metrics(
+            "climate.a", now.timestamp(), window_seconds=WINDOW_SECONDS
+        )
         self.assertIsNotNone(metrics)
         self.assertAlmostEqual(metrics.coverage_seconds, WINDOW_SECONDS)
         self.assertAlmostEqual(metrics.heating_seconds, 12 * 3600)
@@ -407,7 +409,9 @@ class CoordinatorTests(unittest.TestCase):
 
         asyncio.run(initialize_and_update())
 
-        metrics = instance.heating_history.metrics("climate.a", now.timestamp())
+        metrics = instance.heating_history.metrics(
+            "climate.a", now.timestamp(), window_seconds=WINDOW_SECONDS
+        )
         self.assertIsNotNone(metrics)
         self.assertAlmostEqual(metrics.coverage_seconds, WINDOW_SECONDS)
         self.assertAlmostEqual(metrics.heating_seconds, 12 * 3600)
@@ -456,6 +460,35 @@ class CoordinatorTests(unittest.TestCase):
         entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
         instance = coordinator.CurveCoordinator(self.hass, entry)
         self.assertEqual(instance.update_interval, timedelta(hours=48))
+
+    def test_configured_interval_controls_history_and_recommendation(self):
+        for hours in (24, 48, 72):
+            with self.subTest(hours=hours):
+                settings = {**self.settings, "calculation_interval_hours": hours}
+                entry = SimpleNamespace(data=settings, options={}, entry_id="test")
+                instance = coordinator.CurveCoordinator(self.hass, entry)
+                now = coordinator.dt_util.utcnow().timestamp()
+                for entity_id in self.settings["thermostats"]:
+                    instance.heating_history.initialize(entity_id, "idle", now - 72 * 3600)
+                    instance.heating_history.record(entity_id, "heating", now - 12 * 3600)
+                result = asyncio.run(instance._async_update_data())
+                self.assertIsNotNone(result.recommendation)
+                self.assertAlmostEqual(result.rooms[0].heating_fraction, 12 / hours, places=4)
+                self.assertAlmostEqual(result.heating_history_coverage_hours["climate.a"], hours)
+
+    def test_longer_interval_does_not_assume_pruned_legacy_history_exists(self):
+        tracker = HeatingHistory(72 * 3600)
+        now = 1_000_000.0
+        tracker.restore({
+            "saved_at": now,
+            "entities": {"climate.a": {
+                "observed_since": now - 72 * 3600,
+                "action": "idle", "action_since": None, "intervals": [],
+            }},
+        })
+        self.assertIsNone(tracker.metrics("climate.a", now))
+        metrics = tracker.metrics("climate.a", now, require_full_window=False)
+        self.assertEqual(metrics.coverage_seconds, 48 * 3600)
 
     def test_invalid_calculation_interval_is_rejected(self):
         entry = SimpleNamespace(
