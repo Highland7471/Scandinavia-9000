@@ -3,6 +3,12 @@
 Integrationen ger endast rekommendationer. Den ändrar inte värmepumpens
 inställningar eller termostater.
 
+Kortet följer med integrationens uppdateringar. I lagringsläge registreras
+kortets resurs automatiskt och en befintlig `/local/varmekurva-card.js` ersätts.
+Om resurserna hanteras i YAML registreras JavaScript-modulen
+`/heat_pump_curve_optimizer/varmekurva-card.js` där i stället. Ladda om
+webbläsaren efter installation eller uppdatering.
+
 1. Öppna **Inställningar → Enheter och tjänster** i Home Assistant.
 2. Lägg till **Heat Pump Curve Optimizer**, eller välj **Konfigurera** för en
    befintlig installation.

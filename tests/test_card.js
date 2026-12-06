@@ -5,7 +5,7 @@ global.HTMLElement = class {
 };
 let Card;
 global.customElements = { define: (_name, card) => { Card = card; } };
-require("../www/varmekurva-card.js");
+require("../custom_components/heat_pump_curve_optimizer/varmekurva-card.js");
 
 const card = new Card();
 card.setConfig({

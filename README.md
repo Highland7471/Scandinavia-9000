@@ -10,6 +10,12 @@ Copy `custom_components/heat_pump_curve_optimizer` to Home Assistant's
 Then add **Heat Pump Curve Optimizer** under Settings > Devices & services.
 Alternatively, add this repository as a custom HACS integration.
 
+The dashboard card is bundled with the integration and updates with it. In
+storage mode, the integration registers the card resource automatically and
+replaces an existing `/local/varmekurva-card.js` resource. With YAML resources,
+register `/heat_pump_curve_optimizer/varmekurva-card.js` as a JavaScript module.
+Reload the browser after installation or an update.
+
 Select one or more room thermostats, an outdoor temperature sensor, an actual
 supply temperature sensor, the curve setting at 0 °C outdoor and the curve's
 room-level setting. Temperatures must be in °C. A thermostat is included only

@@ -3,6 +3,7 @@
   "name": "Heat Pump Curve Optimizer",
   "codeowners": ["@Highland7471"],
   "config_flow": true,
+  "dependencies": ["http", "lovelace"],
   "documentation": "https://github.com/Highland7471/Scandinavia-9000-kurva",
   "iot_class": "calculated",
   "requirements": [],
