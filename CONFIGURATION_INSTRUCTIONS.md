@@ -50,6 +50,11 @@ det behövas mer tid innan tillräcklig historik finns.
 Statusens attribut visar
 prioriterat rum, uppmätt värmeandel, indata och orsaker till att rum uteslutits.
 Ute-, framlednings- och rumsnivåtemperatur visas som diagnostik.
+Rummens värmetider och procent uppdateras varje timme. Styrande rum och
+kurvrekommendation ändras först vid nästa rekommendationsberäkning. Attributet
+`priority_heating_fraction` visar andelen som användes för rekommendationen;
+`issues` beskriver dess indata. `rooms` och historikens täckning innehåller de
+senast uppdaterade värdena.
 
 Äldre konfigurationer behöver kompletteras med de nya valen under
 **Konfigurera**. Gamla inställningar för automatisk styrning används inte.

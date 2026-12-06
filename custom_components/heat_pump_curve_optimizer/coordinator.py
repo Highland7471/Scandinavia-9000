@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import timedelta
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from functools import partial
 import logging
 import math
@@ -13,7 +13,10 @@ from typing import Any
 from homeassistant.components.recorder.history import get_significant_states
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
@@ -171,7 +174,15 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
         self._history_ready = True
         now = dt_util.utcnow().timestamp()
         await self._history_store.async_save(self.heating_history.as_storage(now))
-        return unsubscribe
+        unsubscribe_hourly = async_track_time_interval(
+            self.hass, self._update_heating_display, timedelta(hours=1)
+        )
+
+        def unsubscribe_all() -> None:
+            unsubscribe_hourly()
+            unsubscribe()
+
+        return unsubscribe_all
 
     @staticmethod
     def _history_observation(state: Any, fallback: float) -> tuple[float, str | None]:
@@ -235,7 +246,22 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
         if self.data is not None and self.data.recommendation is None:
             self.hass.async_create_task(self.async_request_refresh())
 
-    async def _async_update_data(self) -> CurveData:
+    @callback
+    def _update_heating_display(self, now: datetime) -> None:
+        """Publish current heating history without recalculating the advice."""
+        if self.data is None:
+            return
+        rooms, coverage_hours, _ = self._collect_rooms(now.timestamp())
+        self.data = replace(
+            self.data, rooms=rooms, heating_history_coverage_hours=coverage_hours
+        )
+        # async_set_updated_data would reschedule the recommendation refresh.
+        self.async_update_listeners()
+
+    def _collect_rooms(
+        self, now: float
+    ) -> tuple[list[Room], dict[str, float], list[str]]:
+        """Collect valid rooms for the configured heating-history window."""
         issues: list[str] = []
         rooms: list[Room] = []
         coverage_hours: dict[str, float] = {}
@@ -243,7 +269,6 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
 
         if not thermostat_ids:
             issues.append("thermostats_not_configured")
-        now = dt_util.utcnow().timestamp()
         for entity_id in thermostat_ids:
             state = self.hass.states.get(entity_id)
             if not self._state_available(state):
@@ -291,6 +316,11 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
                 metrics.heating_seconds,
                 metrics.coverage_seconds,
             ))
+        return rooms, coverage_hours, issues
+
+    async def _async_update_data(self) -> CurveData:
+        now = dt_util.utcnow().timestamp()
+        rooms, coverage_hours, issues = self._collect_rooms(now)
 
         def sensor(key: str) -> float | None:
             entity_id = self.settings.get(key)

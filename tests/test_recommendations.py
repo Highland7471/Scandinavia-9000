@@ -36,9 +36,13 @@ def load_modules():
             self.update_interval = kwargs.get("update_interval")
             self.data = None
             self.refresh_requests = 0
+            self.listener_updates = 0
 
         async def async_request_refresh(self):
             self.refresh_requests += 1
+
+        def async_update_listeners(self):
+            self.listener_updates += 1
 
     class FakeStore:
         def __init__(self, hass, version, key):
@@ -60,6 +64,7 @@ def load_modules():
     core.callback = lambda func: func
     event = ModuleType("homeassistant.helpers.event")
     event.async_track_state_change_event = lambda hass, entities, action: lambda: None
+    event.async_track_time_interval = lambda hass, action, interval: lambda: None
     storage = ModuleType("homeassistant.helpers.storage")
     storage.Store = FakeStore
     update_coordinator = ModuleType("homeassistant.helpers.update_coordinator")
@@ -460,6 +465,67 @@ class CoordinatorTests(unittest.TestCase):
         entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
         instance = coordinator.CurveCoordinator(self.hass, entry)
         self.assertEqual(instance.update_interval, timedelta(hours=48))
+
+    def test_hourly_display_updates_without_recalculating_recommendation(self):
+        now = datetime(2026, 1, 3, tzinfo=timezone.utc)
+        entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
+        instance = coordinator.CurveCoordinator(self.hass, entry)
+        for entity_id in self.settings["thermostats"]:
+            instance.heating_history.initialize(
+                entity_id, "idle", now.timestamp() - WINDOW_SECONDS
+            )
+        instance.heating_history.record("climate.a", "heating", now.timestamp() - 3600)
+        self.states["climate.a"] = state(
+            "heat", current_temperature=20, temperature=20,
+            temperature_unit="°C", hvac_action="heating"
+        )
+        with patch.object(coordinator.dt_util, "utcnow", return_value=now):
+            instance.data = asyncio.run(instance._async_update_data())
+        original_recommendation = instance.data.recommendation
+        self.assertAlmostEqual(instance.data.rooms[0].heating_fraction, 1 / 48)
+        self.states["climate.a"] = state(
+            "heat", current_temperature=18, temperature=20,
+            temperature_unit="°C", hvac_action="heating"
+        )
+        with patch.object(coordinator, "recommend", wraps=coordinator.recommend) as recommend:
+            instance._update_heating_display(now + timedelta(hours=1))
+            recommend.assert_not_called()
+        self.assertAlmostEqual(instance.data.rooms[0].heating_fraction, 2 / 48)
+        self.assertEqual(instance.data.recommendation, original_recommendation)
+        self.assertEqual(instance.update_interval, timedelta(hours=48))
+        self.assertEqual(instance.listener_updates, 1)
+
+    def test_hourly_display_excludes_thermostats_without_valid_data(self):
+        now = datetime(2026, 1, 3, tzinfo=timezone.utc)
+        entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
+        instance = coordinator.CurveCoordinator(self.hass, entry)
+        for entity_id in self.settings["thermostats"]:
+            instance.heating_history.initialize(
+                entity_id, "idle", now.timestamp() - WINDOW_SECONDS
+            )
+        with patch.object(coordinator.dt_util, "utcnow", return_value=now):
+            instance.data = asyncio.run(instance._async_update_data())
+        original_recommendation = instance.data.recommendation
+        self.states["climate.a"] = state("unavailable")
+        instance._update_heating_display(now + timedelta(hours=1))
+        self.assertEqual([room.entity_id for room in instance.data.rooms], ["climate.b"])
+        self.assertEqual(instance.data.recommendation, original_recommendation)
+
+    def test_hourly_display_timer_is_unsubscribed_on_unload(self):
+        entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
+        instance = coordinator.CurveCoordinator(self.hass, entry)
+        stop_hourly, stop_states = Mock(), Mock()
+        with (
+            patch.object(coordinator, "async_track_time_interval", return_value=stop_hourly) as track_hourly,
+            patch.object(coordinator, "async_track_state_change_event", return_value=stop_states),
+        ):
+            unsubscribe = asyncio.run(instance.async_initialize())
+        track_hourly.assert_called_once_with(
+            self.hass, instance._update_heating_display, timedelta(hours=1)
+        )
+        unsubscribe()
+        stop_hourly.assert_called_once()
+        stop_states.assert_called_once()
 
     def test_configured_interval_controls_history_and_recommendation(self):
         for hours in (24, 48, 72):

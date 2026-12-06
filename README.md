@@ -51,6 +51,11 @@ hours); the default is 48 hours. The same interval determines the heating
 history used for each recommendation. The integration retains up to 72 hours
 of history; when increasing the interval, rooms remain excluded until enough
 valid history is available. The last recommendation remains visible between calculations.
+The displayed room heating times and percentages refresh hourly; the priority
+room and recommendation remain those from the last recommendation calculation.
+The status sensor's `priority_heating_fraction` records the fraction used for
+that recommendation, and `issues` describes its inputs; `rooms` and heating
+history coverage contain the latest hourly values.
 
 Existing installations of the older optimizer must open **Configure** and
 select the new inputs. Old automatic-control settings are not used; the old

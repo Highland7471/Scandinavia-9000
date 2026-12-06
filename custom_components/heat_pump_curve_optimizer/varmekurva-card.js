@@ -137,7 +137,7 @@ class VarmekurvaCard extends HTMLElement {
     
     let thermostatListHtml = "";
     if (this.config.status && Object.keys(rooms).length > 0) {
-      const priorityHeatingFraction = rooms[priorityRoom]?.heating_fraction ?? 0;
+      const priorityHeatingFraction = rooms[priorityRoom]?.heating_fraction;
       const period = typeof historyWindow === "number" && Number.isFinite(historyWindow) && historyWindow > 0
         ? `senaste ${historyWindow} h` : "period saknas";
       thermostatListHtml = `
