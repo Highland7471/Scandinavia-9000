@@ -46,7 +46,10 @@ Vid uppstart importeras tillgänglig termostathistorik från Home Assistant
 Recorder. Integrationens sparade historik används som reserv. Rekommendationer
 är otillgängliga tills en termostat har komplett, giltig historik för det valda
 intervallet. Integrationen sparar upp till 72 timmar; när intervallet ökas kan
-det behövas mer tid innan tillräcklig historik finns.
+det behövas mer tid innan tillräcklig historik finns. Avbrott på högst fem
+minuter utesluts från både värmetid och uppmätt tid utan att den tidigare
+historiken kastas bort. Värmeandelen beräknas på den uppmätta tiden. Efter ett
+längre avbrott krävs ett nytt komplett intervall.
 Statusens attribut visar
 prioriterat rum, uppmätt värmeandel, indata och orsaker till att rum uteslutits.
 Ute-, framlednings- och rumsnivåtemperatur visas som diagnostik.

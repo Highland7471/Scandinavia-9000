@@ -14,6 +14,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 VALID_ACTIONS = frozenset({"idle", "heating"})
+MAX_GAP_SECONDS = 5 * 60
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,8 @@ class _EntityHistory:
     action: str | None
     action_since: float | None
     intervals: list[tuple[float, float]] = field(default_factory=list)
+    gaps: list[tuple[float, float]] = field(default_factory=list)
+    gap_since: float | None = None
 
 
 class HeatingHistory:
@@ -74,12 +77,34 @@ class HeatingHistory:
                     start, end = self._number(interval[0]), self._number(interval[1])
                     if start is not None and end is not None and end >= start:
                         intervals.append((start, end))
-            self._entities[entity_id] = _EntityHistory(
-                max(observed_since, saved_at - retained_seconds),
-                action,
-                action_since if action == "heating" else None,
-                intervals,
-            )
+            gaps: list[tuple[float, float]] = []
+            raw_gaps = raw.get("gaps", [])
+            if not isinstance(raw_gaps, list):
+                _LOGGER.warning("Ignoring invalid heating history gaps for %s", entity_id)
+                continue
+            for gap in raw_gaps:
+                if not isinstance(gap, list) or len(gap) != 2:
+                    break
+                start, end = self._number(gap[0]), self._number(gap[1])
+                if (start is None or end is None or end < start
+                        or end - start > MAX_GAP_SECONDS
+                        or (gaps and start < gaps[-1][1])):
+                    break
+                gaps.append((start, end))
+            else:
+                gap_since = self._number(raw.get("gap_since"))
+                if action is None and gap_since is None:
+                    gap_since = observed_since
+                self._entities[entity_id] = _EntityHistory(
+                    max(observed_since, saved_at - retained_seconds),
+                    action,
+                    action_since if action == "heating" else None,
+                    intervals,
+                    gaps,
+                    gap_since if action is None else None,
+                )
+                continue
+            _LOGGER.warning("Ignoring invalid heating history gaps for %s", entity_id)
 
     def initialize(self, entity_id: str, action: str | None, now: float) -> None:
         """Reconcile the stored action with the thermostat's current state."""
@@ -87,15 +112,21 @@ class HeatingHistory:
         history = self._entities.get(entity_id)
         if history is None:
             self._entities[entity_id] = _EntityHistory(
-                now, action, now if action == "heating" else None
+                now, action, now if action == "heating" else None,
+                gap_since=now if action is None else None,
             )
             return
         if action == history.action and action is not None:
             return
+        if history.action is None:
+            self.record(entity_id, action, now)
+            return
         self._close_heating(history, min(now, self._saved_at or now))
         history.observed_since = now
+        history.gaps.clear()
         history.action = action
         history.action_since = now if action == "heating" else None
+        history.gap_since = now if action is None else None
 
     def import_observations(
         self,
@@ -125,6 +156,7 @@ class HeatingHistory:
                     observed_since=timestamp,
                     action=None,
                     action_since=None,
+                    gap_since=timestamp,
                 )
                 imported = True
 
@@ -166,8 +198,16 @@ class HeatingHistory:
         if action == history.action:
             return False
         self._close_heating(history, now)
-        if action is None or history.action is None:
-            history.observed_since = now
+        if action is None:
+            history.gap_since = now
+        elif history.action is None:
+            gap_since = history.gap_since
+            if gap_since is not None and 0 <= now - gap_since <= MAX_GAP_SECONDS:
+                history.gaps.append((gap_since, now))
+            else:
+                history.observed_since = now
+                history.gaps.clear()
+            history.gap_since = None
         history.action = action
         history.action_since = now if action == "heating" else None
         return True
@@ -184,8 +224,15 @@ class HeatingHistory:
         if history is None or history.action not in VALID_ACTIONS:
             return None
         start = max(now - window, history.observed_since)
-        coverage = now - start
-        if coverage <= 0 or (require_full_window and coverage < window):
+        elapsed = now - start
+        if elapsed <= 0 or (require_full_window and elapsed < window):
+            return None
+        missing = sum(
+            max(0.0, min(end, now) - max(begin, start))
+            for begin, end in history.gaps
+        )
+        coverage = elapsed - missing
+        if coverage <= 0:
             return None
         heating = sum(
             max(0.0, min(end, now) - max(begin, start))
@@ -203,6 +250,9 @@ class HeatingHistory:
             history.intervals = [
                 (start, end) for start, end in history.intervals if end > cutoff
             ]
+            history.gaps = [
+                (start, end) for start, end in history.gaps if end > cutoff
+            ]
 
     def as_storage(self, now: float) -> dict[str, Any]:
         """Return a JSON-serializable snapshot for Home Assistant Store."""
@@ -217,6 +267,8 @@ class HeatingHistory:
                     "action": history.action,
                     "action_since": history.action_since,
                     "intervals": [list(interval) for interval in history.intervals],
+                    "gaps": [list(gap) for gap in history.gaps],
+                    "gap_since": history.gap_since,
                 }
                 for entity_id, history in self._entities.items()
             },

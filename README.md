@@ -50,7 +50,10 @@ recommendations are recalculated at the configured interval (24, 48 or 72
 hours); the default is 48 hours. The same interval determines the heating
 history used for each recommendation. The integration retains up to 72 hours
 of history; when increasing the interval, rooms remain excluded until enough
-valid history is available. The last recommendation remains visible between calculations.
+valid history is available. Interruptions of at most five minutes are excluded
+from both the heating time and measured coverage without discarding earlier
+history; heating percentages use the measured time only. Longer interruptions
+require a new complete window. The last recommendation remains visible between calculations.
 The displayed room heating times and percentages refresh hourly; the priority
 room and recommendation remain those from the last recommendation calculation.
 The status sensor's `priority_heating_fraction` records the fraction used for

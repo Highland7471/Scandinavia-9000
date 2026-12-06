@@ -305,7 +305,9 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
                 issues.append(f"thermostat_heating_history_unavailable:{entity_id}")
                 continue
             coverage_hours[entity_id] = metrics.coverage_seconds / 3600
-            if metrics.coverage_seconds < self.calculation_interval_hours * 3600:
+            if self.heating_history.metrics(
+                entity_id, now, window_seconds=self.calculation_interval_hours * 3600
+            ) is None:
                 issues.append(f"thermostat_heating_history_incomplete:{entity_id}")
                 continue
             rooms.append(Room(

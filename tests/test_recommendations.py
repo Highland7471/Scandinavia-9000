@@ -291,6 +291,52 @@ class HeatingHistoryTests(unittest.TestCase):
         self.assertAlmostEqual(metrics.coverage_seconds, 23 * 3600)
         self.assertIsNone(tracker.metrics("climate.a", now))
 
+    def test_short_gaps_are_excluded_from_heating_and_coverage(self):
+        tracker = HeatingHistory(WINDOW_SECONDS)
+        start = 1_000_000.0
+        tracker.initialize("climate.a", "heating", start)
+        tracker.record("climate.a", None, start + 3600)
+        tracker.record("climate.a", "heating", start + 3900)
+        tracker.record("climate.a", "idle", start + 7200)
+
+        metrics = tracker.metrics("climate.a", start + WINDOW_SECONDS)
+        self.assertAlmostEqual(metrics.coverage_seconds, WINDOW_SECONDS - 300)
+        self.assertAlmostEqual(metrics.heating_seconds, 6900)
+        self.assertAlmostEqual(metrics.heating_fraction, 6900 / (WINDOW_SECONDS - 300))
+        self.assertIsNone(tracker.metrics("climate.a", start + WINDOW_SECONDS - 1))
+
+    def test_gap_over_five_minutes_resets_full_window(self):
+        tracker = HeatingHistory(WINDOW_SECONDS)
+        start = 1_000_000.0
+        tracker.initialize("climate.a", "idle", start)
+        tracker.record("climate.a", None, start + 3600)
+        tracker.record("climate.a", "idle", start + 3901)
+        metrics = tracker.metrics("climate.a", start + WINDOW_SECONDS, require_full_window=False)
+        self.assertEqual(metrics.coverage_seconds, WINDOW_SECONDS - 3901)
+        self.assertIsNone(tracker.metrics("climate.a", start + WINDOW_SECONDS))
+
+    def test_recorder_import_and_restart_preserve_short_gaps(self):
+        tracker = HeatingHistory(WINDOW_SECONDS)
+        start = 1_000_000.0
+        end = start + WINDOW_SECONDS
+        self.assertTrue(tracker.import_observations("climate.a", [
+            (start, "heating"), (start + 3600, None),
+            (start + 3660, "idle"), (start + 7200, "heating"),
+        ], end))
+        saved = tracker.as_storage(end)
+        restored = HeatingHistory(WINDOW_SECONDS)
+        restored.restore(saved)
+        restored.initialize("climate.a", "heating", end)
+        metrics = restored.metrics("climate.a", end)
+        self.assertAlmostEqual(metrics.coverage_seconds, WINDOW_SECONDS - 60)
+        self.assertAlmostEqual(metrics.heating_seconds, 3600 + WINDOW_SECONDS - 7200)
+
+        tracker.record("climate.a", None, end)
+        restored.restore(tracker.as_storage(end + 10))
+        restored.initialize("climate.a", "idle", end + 60)
+        metrics = restored.metrics("climate.a", end + 60)
+        self.assertAlmostEqual(metrics.coverage_seconds, WINDOW_SECONDS - 120)
+
 
 def state(value, **attributes):
     return SimpleNamespace(state=value, attributes=attributes)
@@ -421,6 +467,32 @@ class CoordinatorTests(unittest.TestCase):
         self.assertAlmostEqual(metrics.coverage_seconds, WINDOW_SECONDS)
         self.assertAlmostEqual(metrics.heating_seconds, 12 * 3600)
 
+    def test_startup_recovers_window_after_short_recorder_gap(self):
+        now = datetime(2026, 1, 3, tzinfo=timezone.utc)
+        start = now - timedelta(seconds=WINDOW_SECONDS)
+        recorded = {"climate.a": [
+            recorded_state(start, hvac_action="idle"),
+            recorded_state(now - timedelta(minutes=10), hvac_action="heating"),
+            recorded_state(now - timedelta(minutes=5)),
+            recorded_state(now - timedelta(minutes=4, seconds=55), hvac_action="idle"),
+        ]}
+        entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
+        instance = coordinator.CurveCoordinator(self.hass, entry)
+
+        async def initialize_and_update():
+            with (
+                patch.object(coordinator.dt_util, "utcnow", return_value=now),
+                patch.object(coordinator, "get_significant_states", return_value=recorded),
+            ):
+                await instance.async_initialize()
+                return await instance._async_update_data()
+
+        result = asyncio.run(initialize_and_update())
+        self.assertEqual([room.entity_id for room in result.rooms], ["climate.a"])
+        self.assertIsNotNone(result.recommendation)
+        self.assertAlmostEqual(result.rooms[0].heating_seconds, 300)
+        self.assertAlmostEqual(result.rooms[0].coverage_seconds, WINDOW_SECONDS - 5)
+
     def test_incomplete_recommendation_refreshes_when_an_input_changes(self):
         entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
         instance = coordinator.CurveCoordinator(self.hass, entry)
@@ -541,6 +613,21 @@ class CoordinatorTests(unittest.TestCase):
                 self.assertIsNotNone(result.recommendation)
                 self.assertAlmostEqual(result.rooms[0].heating_fraction, 12 / hours, places=4)
                 self.assertAlmostEqual(result.heating_history_coverage_hours["climate.a"], hours)
+
+    def test_short_gap_keeps_room_eligible_with_measured_coverage(self):
+        now = datetime(2026, 1, 3, tzinfo=timezone.utc)
+        entry = SimpleNamespace(data=self.settings, options={}, entry_id="test")
+        instance = coordinator.CurveCoordinator(self.hass, entry)
+        start = now.timestamp() - WINDOW_SECONDS
+        for entity_id in self.settings["thermostats"]:
+            instance.heating_history.initialize(entity_id, "idle", start)
+        instance.heating_history.record("climate.a", None, start + 3600)
+        instance.heating_history.record("climate.a", "idle", start + 3660)
+        with patch.object(coordinator.dt_util, "utcnow", return_value=now):
+            result = asyncio.run(instance._async_update_data())
+        self.assertEqual({room.entity_id for room in result.rooms}, {"climate.a", "climate.b"})
+        self.assertAlmostEqual(result.heating_history_coverage_hours["climate.a"], 48 - 1 / 60)
+        self.assertIsNotNone(result.recommendation)
 
     def test_longer_interval_does_not_assume_pruned_legacy_history_exists(self):
         tracker = HeatingHistory(72 * 3600)
