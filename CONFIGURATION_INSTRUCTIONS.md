@@ -1,7 +1,9 @@
 # Konfigurera Scandinavia 9000
 
 Integrationen ger endast rekommendationer. Den ändrar inte värmepumpens
-inställningar eller termostater.
+inställningar eller termostater. Den fungerar även med andra värmepumpar som
+använder reglersystemet CCVPRO 2 System 1, förutsatt att nödvändiga temperaturer,
+kurvvärden och termostatdata finns som entiteter i Home Assistant.
 
 Kortet följer med integrationens uppdateringar. I lagringsläge registreras
 kortets resurs automatiskt och en befintlig `/local/varmekurva-card.js` ersätts.

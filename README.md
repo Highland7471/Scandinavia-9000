@@ -2,8 +2,10 @@
 
 A Home Assistant custom integration that recommends, but **never changes**, a
 heat pump's curve setting at 0 °C outdoor temperature. It can be used with any
-heat pump exposing the necessary entities. Home Assistant 2026.11 or newer is
-required.
+heat pump exposing the necessary entities, including other heat pumps with a
+CCVPRO 2 System 1 control system. The required temperatures, curve settings and
+thermostat data must be available as Home Assistant entities. Home Assistant
+2026.11 or newer is required.
 
 Copy `custom_components/heat_pump_curve_optimizer` to Home Assistant's
 `config/custom_components/heat_pump_curve_optimizer` and restart Home Assistant.
