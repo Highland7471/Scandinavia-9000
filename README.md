@@ -1,10 +1,11 @@
 # Scandinavia 9000
 
-A Home Assistant custom integration that recommends, but **never changes**, a
+A Home Assistant custom integration that recommends, but **never automatically changes**, a
 heat pump's curve setting at 0 °C outdoor temperature. It can be used with any
 heat pump exposing the necessary entities, including other heat pumps with a
 CCVPRO 2 System 1 control system. The required temperatures, curve settings and
-thermostat data must be available as Home Assistant entities. Home Assistant
+thermostat data must be available as Home Assistant entities. Optional direct
+Modbus TCP provides the CCVPRO 2 pump entities itself. Home Assistant
 2026.11 or newer is required.
 
 Copy `custom_components/heat_pump_curve_optimizer` to Home Assistant's
@@ -64,7 +65,45 @@ history coverage contain the latest hourly values.
 
 Existing installations of the older optimizer must open **Configure** and
 select the new inputs. Old automatic-control settings are not used; the old
-climate and number platforms are no longer loaded.
+automatic-control platforms are not restored.
+
+## Direct Modbus TCP (optional)
+
+Enable **Use direct Modbus TCP** under Configure and enter the pump's host,
+port (default 502) and device address (default 127). Existing entries keep
+using their selected entities until this is enabled. In direct mode, blank
+sensor selections default to the migrated outdoor, supply, slope and room-level
+entities; explicit selections are retained.
+
+This migrates the existing pump YAML profile: 24 sensors, 11 operating/summary
+alarm binary sensors and `climate.vp_radiator_stopp_clim`. Registers are already
+zero-based; signed 16-bit temperatures use scale 0.1 and 32-bit counters use
+high-word-first ordering. The existing names, units and state classes are
+retained. Reads run every 60 seconds, except `binary_sensor.vp_cp` (15 seconds,
+the YAML default). The connection keeps the existing 5-second startup delay,
+5-millisecond inter-message wait and 10-second timeout.
+
+Curve recommendations remain read-only. Only a manual temperature action on
+the radiator-stop climate entity writes to the pump: 10–25 °C, register 603,
+function 16, followed by readback. Its current and target temperatures both
+represent the same setpoint, just as in the YAML; no room measurement or
+automatic HVAC switching is implied. Detailed alarm decoding and other pump
+controls are outside this first step.
+
+Before enabling direct mode, back up the YAML, remove **only the pump's hub**
+(`Varmepump`, including its climate, sensors and binary sensors), check the
+Home Assistant configuration, and restart. Keep the separate electricity
+meter hub (`Värmepump-el`) under `modbus:`. The integration refuses to connect
+to an endpoint still configured in YAML or another Scandinavia entry.
+Names suggest the same entity IDs, but user-renamed or already registered
+entities may differ: verify IDs, readings, history, dashboards and automations
+after migration before using manual control. Do not delete existing registry
+entries to force IDs.
+
+Rollback: disable direct mode, restore the saved pump YAML hub, check the
+configuration and restart. The new registry entries may reserve the IDs; use
+the entity registry UI to resolve any conflicts and verify all references.
+See [Swedish migration instructions](CONFIGURATION_INSTRUCTIONS.md).
 
 Versions use `YYYY.MM.sequence`. The sequence starts at 1 each month and
 increments with each published change; for example, `2026.12.1`, then

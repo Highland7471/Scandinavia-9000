@@ -11,13 +11,15 @@ from homeassistant.components.lovelace import LOVELACE_DATA, MODE_STORAGE
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers.http import HomeAssistantView
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import DOMAIN, MODBUS_ENABLED, MODBUS_HOST, MODBUS_PORT
 from .coordinator import CurveCoordinator
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "binary_sensor", "climate"]
 CARD_URL = "/heat_pump_curve_optimizer/varmekurva-card.js"
 LEGACY_CARD_URL = "/local/varmekurva-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +42,11 @@ class VarmekurvaCardView(HomeAssistantView):
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the bundled card once per Home Assistant process."""
+    hass.data.setdefault(DOMAIN, {})["_yaml_modbus_endpoints"] = {
+        (hub.get("host", "").lower(), hub.get("port", 502))
+        for hub in config.get("modbus", [])
+        if hub.get("type") == "tcp"
+    }
     hass.http.register_view(VarmekurvaCardView())
     lovelace = hass.data[LOVELACE_DATA]
     resources = lovelace.resources
@@ -72,6 +79,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the recommendation coordinator and sensors."""
     coordinator = CurveCoordinator(hass, entry)
+    settings = {**entry.data, **entry.options}
+    if settings.get(MODBUS_ENABLED, False):
+        from .modbus_coordinator import ModbusCoordinator
+
+        endpoint = (settings[MODBUS_HOST].lower(), int(settings[MODBUS_PORT]))
+        if endpoint in hass.data[DOMAIN].get("_yaml_modbus_endpoints", set()):
+            raise ConfigEntryError("Remove the heat pump Modbus YAML hub and restart before enabling direct Modbus")
+        for other in hass.config_entries.async_entries(DOMAIN):
+            if other.entry_id == entry.entry_id:
+                continue
+            other_settings = {**other.data, **other.options}
+            if other_settings.get(MODBUS_ENABLED) and endpoint == (
+                other_settings.get(MODBUS_HOST, "").lower(), other_settings.get(MODBUS_PORT)
+            ):
+                raise ConfigEntryError("This Modbus endpoint is already configured")
+        coordinator.modbus = ModbusCoordinator(hass, entry)
+        entry.async_on_unload(coordinator.modbus.close)
+        entry.async_on_unload(hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STOP, lambda event: coordinator.modbus.close()
+        ))
+        try:
+            await coordinator.modbus.async_config_entry_first_refresh()
+        except ConfigEntryNotReady:
+            coordinator.modbus.close()
+            raise
     entry.async_on_unload(await coordinator.async_initialize())
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator

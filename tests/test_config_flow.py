@@ -93,7 +93,7 @@ class ConfigFlowTests(unittest.TestCase):
                 else probatio.UNSUPPORTED
             ),
         )
-        self.assertEqual(len(fields), 8)
+        self.assertEqual(len(fields), 12)
         self.assertEqual(fields[0]["name"], "name")
         self.assertEqual(fields[0]["default"], "Scandinavia 9000")
         self.assertEqual(fields[-2]["name"], "calculation_interval_hours")
@@ -137,6 +137,42 @@ class ConfigFlowTests(unittest.TestCase):
             "room_temperature_guardrail": 2.0,
         })
         self.assertNotIn("enable_auto_control", result["data"])
+
+    def test_direct_modbus_defaults_inputs_and_keeps_explicit_selections(self):
+        flow = self.flow.HeatPumpCurveConfigFlow()
+        result = asyncio.run(flow.async_step_user({
+            "name": "Pump",
+            "thermostats": ["climate.a"],
+            "modbus_enabled": True,
+            "modbus_host": " pump.local ",
+            "supply_temp_entity": "sensor.custom_supply",
+        }))
+        self.assertEqual(result["type"], "create_entry")
+        self.assertEqual(result["data"]["modbus_host"], "pump.local")
+        self.assertEqual(result["data"]["modbus_port"], 502)
+        self.assertEqual(result["data"]["modbus_device_address"], 127)
+        self.assertEqual(result["data"]["outdoor_temp_entity"], "sensor.vp_utetemperatur")
+        self.assertEqual(result["data"]["supply_temp_entity"], "sensor.custom_supply")
+
+    def test_invalid_modbus_connection_stays_in_form(self):
+        for change in (
+            {"modbus_host": ""},
+            {"modbus_port": 0},
+            {"modbus_port": True},
+            {"modbus_device_address": 248},
+        ):
+            with self.subTest(change=change):
+                result = asyncio.run(self.flow.HeatPumpCurveConfigFlow().async_step_user({
+                    "name": "Pump", "thermostats": ["climate.a"],
+                    "modbus_enabled": True, "modbus_host": "pump.local", **change,
+                }))
+                self.assertEqual(result["errors"]["base"], "modbus_invalid")
+
+    def test_external_mode_still_requires_sensor_inputs(self):
+        result = asyncio.run(self.flow.HeatPumpCurveConfigFlow().async_step_user({
+            "name": "Pump", "thermostats": ["climate.a"],
+        }))
+        self.assertEqual(result["errors"]["base"], "inputs_required")
 
 
 if __name__ == "__main__":

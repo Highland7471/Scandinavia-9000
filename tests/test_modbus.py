@@ -1,0 +1,326 @@
+"""Test migrated register decoding and real Modbus TCP requests on loopback."""
+
+import asyncio
+from enum import IntFlag, StrEnum
+import importlib
+from pathlib import Path
+import struct
+import sys
+from types import ModuleType, SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, patch
+
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "heat_pump_curve_optimizer"
+PACKAGE = "_modbus_test"
+
+
+class UpdateFailed(Exception):
+    pass
+
+
+class HomeAssistantError(Exception):
+    pass
+
+
+class Coordinator:
+    def __class_getitem__(cls, item):
+        return cls
+
+    def __init__(self, *args, **kwargs):
+        self.data = None
+        self.last_update_success = True
+
+    def async_set_updated_data(self, data):
+        self.data = data
+        self.last_update_success = True
+
+    def async_set_update_error(self, error):
+        self.last_update_success = False
+
+
+def load_modbus():
+    package = ModuleType(PACKAGE)
+    package.__path__ = [str(ROOT)]
+    entries = ModuleType("homeassistant.config_entries")
+    entries.ConfigEntry = object
+    core = ModuleType("homeassistant.core")
+    core.HomeAssistant = object
+    errors = ModuleType("homeassistant.exceptions")
+    errors.HomeAssistantError = HomeAssistantError
+    helpers = ModuleType("homeassistant.helpers.update_coordinator")
+    helpers.DataUpdateCoordinator = Coordinator
+    helpers.UpdateFailed = UpdateFailed
+    modules = {
+        PACKAGE: package,
+        "homeassistant": ModuleType("homeassistant"),
+        "homeassistant.config_entries": entries,
+        "homeassistant.core": core,
+        "homeassistant.exceptions": errors,
+        "homeassistant.helpers": ModuleType("homeassistant.helpers"),
+        "homeassistant.helpers.update_coordinator": helpers,
+    }
+    with patch.dict(sys.modules, modules):
+        registers = importlib.import_module(f"{PACKAGE}.modbus_registers")
+        transport = importlib.import_module(f"{PACKAGE}.modbus_coordinator")
+    return registers, transport
+
+
+def load_platforms(registers, transport):
+    class Entity:
+        pass
+
+    class CoordinatorEntity(Entity):
+        def __class_getitem__(cls, item):
+            return cls
+
+        def __init__(self, coordinator):
+            self.coordinator = coordinator
+
+        @property
+        def available(self):
+            return self.coordinator.last_update_success
+
+    class StateClass(StrEnum):
+        MEASUREMENT = "measurement"
+        TOTAL_INCREASING = "total_increasing"
+
+    class Features(IntFlag):
+        TARGET_TEMPERATURE = 1
+
+    update = ModuleType("homeassistant.helpers.update_coordinator")
+    update.CoordinatorEntity = CoordinatorEntity
+    entity = ModuleType("homeassistant.helpers.entity")
+    entity.DeviceInfo = dict
+    platform = ModuleType("homeassistant.helpers.entity_platform")
+    platform.AddEntitiesCallback = object
+    sensor = ModuleType("homeassistant.components.sensor")
+    sensor.SensorEntity = type("SensorEntity", (Entity,), {})
+    sensor.SensorStateClass = StateClass
+    sensor.SensorDeviceClass = SimpleNamespace(ENUM="enum")
+    binary = ModuleType("homeassistant.components.binary_sensor")
+    binary.BinarySensorEntity = type("BinarySensorEntity", (Entity,), {})
+    climate = ModuleType("homeassistant.components.climate")
+    climate.ClimateEntity = type("ClimateEntity", (Entity,), {})
+    climate.ClimateEntityFeature = Features
+    climate.HVACMode = SimpleNamespace(AUTO="auto")
+    const = ModuleType("homeassistant.const")
+    const.ATTR_TEMPERATURE = "temperature"
+    const.UnitOfTemperature = SimpleNamespace(CELSIUS="°C")
+    entries = ModuleType("homeassistant.config_entries")
+    entries.ConfigEntry = object
+    core = ModuleType("homeassistant.core")
+    core.HomeAssistant = object
+    curve = ModuleType(f"{PACKAGE}.coordinator")
+    curve.CurveCoordinator = object
+    package = ModuleType(PACKAGE)
+    package.__path__ = [str(ROOT)]
+    modules = {
+        PACKAGE: package,
+        f"{PACKAGE}.modbus_registers": registers,
+        f"{PACKAGE}.modbus_coordinator": transport,
+        "homeassistant": ModuleType("homeassistant"),
+        "homeassistant.components": ModuleType("homeassistant.components"),
+        "homeassistant.components.sensor": sensor,
+        "homeassistant.components.binary_sensor": binary,
+        "homeassistant.components.climate": climate,
+        "homeassistant.const": const,
+        "homeassistant.config_entries": entries,
+        "homeassistant.core": core,
+        "homeassistant.helpers": ModuleType("homeassistant.helpers"),
+        "homeassistant.helpers.update_coordinator": update,
+        "homeassistant.helpers.entity": entity,
+        "homeassistant.helpers.entity_platform": platform,
+        f"{PACKAGE}.coordinator": curve,
+    }
+    with patch.dict(sys.modules, modules):
+        return tuple(importlib.import_module(f"{PACKAGE}.{name}") for name in (
+            "sensor", "binary_sensor", "climate",
+        ))
+
+
+class ModbusTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.registers, self.transport = load_modbus()
+        self.requests = []
+        self.failed_address = None
+        self.reject_write = False
+        self.wrong_readback = False
+        self.radiator_stop = 200
+        self.writers = set()
+        self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
+        port = self.server.sockets[0].getsockname()[1]
+        entry = SimpleNamespace(data={
+            "modbus_host": "127.0.0.1", "modbus_port": port,
+            "modbus_device_address": 127,
+        }, options={})
+        self.coordinator = self.transport.ModbusCoordinator(None, entry)
+        self.asyncio_patch = patch.object(
+            self.transport, "asyncio", SimpleNamespace(
+                Lock=asyncio.Lock, sleep=AsyncMock(),
+            ),
+        )
+        self.asyncio_patch.start()
+
+    async def asyncTearDown(self):
+        self.coordinator.close()
+        for writer in list(self.writers):
+            writer.close()
+            await writer.wait_closed()
+        self.server.close()
+        await self.server.wait_closed()
+        self.asyncio_patch.stop()
+
+    async def serve(self, reader, writer):
+        self.writers.add(writer)
+        try:
+            while True:
+                header = await reader.readexactly(7)
+                transaction, protocol, length, device = struct.unpack(">HHHB", header)
+                pdu = await reader.readexactly(length - 1)
+                function = pdu[0]
+                address, count = struct.unpack(">HH", pdu[1:5])
+                self.requests.append((function, address, count, device))
+                if address == self.failed_address or (function == 16 and self.reject_write):
+                    reply = bytes([function | 0x80, 2])
+                elif function == 16:
+                    self.radiator_stop = struct.unpack(">H", pdu[6:8])[0]
+                    reply = pdu[:5]
+                elif function == 1:
+                    reply = bytes([1, 1, int(address == 31)])
+                else:
+                    if address == 603:
+                        words = [self.radiator_stop + int(self.wrong_readback)]
+                    elif address == 9:
+                        words = [65511]  # Signed -2.5 degrees.
+                    elif count == 2:
+                        words = [1, 2]
+                    else:
+                        words = [0]
+                    reply = bytes([function, count * 2]) + struct.pack(f">{count}H", *words)
+                writer.write(struct.pack(">HHHB", transaction, protocol, len(reply) + 1, device) + reply)
+                await writer.drain()
+        except asyncio.IncompleteReadError:
+            pass
+        finally:
+            self.writers.discard(writer)
+            writer.close()
+
+    async def test_reads_signed_temperatures_zero_counters_and_coils(self):
+        data = await self.coordinator._async_update_data()
+        self.coordinator.data = data
+        self.assertEqual(data["VP_BRINE_IN_TMP"], -2.5)
+        self.assertEqual(data["VP_UTETEMPERATUR"], 0)
+        self.assertEqual(data["VP_drifttid_ccv"], 65538)
+        self.assertIs(data["VP_DRIFT_KP1"], True)
+        self.assertIs(data["VP_CP"], False)
+        self.assertIn((3, 603, 1, 127), self.requests)
+        self.assertIn((4, 199, 2, 127), self.requests)
+        self.assertIn((1, 31, 1, 127), self.requests)
+        self.assertFalse(any(function == 16 for function, *_ in self.requests))
+
+    async def test_individual_poll_intervals_and_no_extra_register_ranges(self):
+        with patch.object(self.transport, "monotonic", return_value=100):
+            self.coordinator.data = await self.coordinator._async_update_data()
+        self.assertEqual(len(self.requests), len(self.registers.REGISTERS))
+        self.requests.clear()
+        with patch.object(self.transport, "monotonic", return_value=115):
+            await self.coordinator._async_update_data()
+        self.assertEqual(self.requests, [(1, 41, 1, 127)])
+        self.requests.clear()
+        with patch.object(self.transport, "monotonic", return_value=160):
+            await self.coordinator._async_update_data()
+        self.assertEqual(len(self.requests), len(self.registers.REGISTERS))
+
+    async def test_register_error_is_unavailable_not_zero_or_previous_value(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.coordinator._last_reads.clear()
+        self.failed_address = 9
+        with self.assertLogs(self.transport.__name__, level="ERROR"):
+            data = await self.coordinator._async_update_data()
+        self.assertIsNone(data["VP_BRINE_IN_TMP"])
+        self.assertEqual(data["VP_radiator_stopp"], 20)
+
+    async def test_manual_temperature_uses_fc16_and_readback(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.requests.clear()
+        await self.coordinator.async_set_radiator_stop(21)
+        self.assertEqual(self.requests, [(16, 603, 1, 127), (3, 603, 1, 127)])
+        self.assertEqual(self.radiator_stop, 210)
+        self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 21)
+        self.requests.clear()
+        await self.coordinator.async_set_radiator_stop(16.9)
+        self.assertEqual(self.radiator_stop, 169)
+        self.requests.clear()
+        for value in (9, 26, float("nan"), float("inf"), True, None, "twenty"):
+            with self.subTest(value=value), self.assertRaises(HomeAssistantError):
+                await self.coordinator.async_set_radiator_stop(value)
+        self.assertEqual(self.requests, [])
+
+    async def test_write_rejection_and_mismatched_readback_are_reported(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.reject_write = True
+        with self.assertRaisesRegex(HomeAssistantError, "rejected"):
+            await self.coordinator.async_set_radiator_stop(21)
+        self.reject_write = False
+        self.wrong_readback = True
+        with self.assertRaisesRegex(HomeAssistantError, "did not match"):
+            await self.coordinator.async_set_radiator_stop(22)
+        self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 20)
+        self.assertFalse(self.coordinator.last_update_success)
+
+    async def test_concurrent_writes_are_serialized_with_their_readbacks(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.requests.clear()
+        await asyncio.gather(
+            self.coordinator.async_set_radiator_stop(21),
+            self.coordinator.async_set_radiator_stop(22),
+        )
+        self.assertEqual([request[0] for request in self.requests], [16, 3, 16, 3])
+        self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 22)
+
+    async def test_disconnect_reports_failure_and_reconnect_rereads_everything(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        with patch.object(self.coordinator.client, "read_coils", new=AsyncMock(side_effect=OSError("disconnected"))):
+            self.coordinator._last_reads.clear()
+            with self.assertRaisesRegex(UpdateFailed, "disconnected"):
+                await self.coordinator._async_update_data()
+        self.requests.clear()
+        await self.coordinator._async_update_data()
+        self.assertEqual(len(self.requests), len(self.registers.REGISTERS))
+
+    async def test_platform_outputs_availability_and_manual_climate_action(self):
+        sensor, binary, climate = load_platforms(self.registers, self.transport)
+        self.coordinator.data = await self.coordinator._async_update_data()
+        entry = SimpleNamespace(entry_id="pump")
+        hass = SimpleNamespace(data={"heat_pump_curve_optimizer": {
+            entry.entry_id: SimpleNamespace(modbus=self.coordinator),
+        }})
+        entities = []
+        await sensor.async_setup_entry(hass, entry, entities.extend)
+        await binary.async_setup_entry(hass, entry, entities.extend)
+        await climate.async_setup_entry(hass, entry, entities.extend)
+        pump_entities = entities[2:]  # The first two are the existing recommendation sensors.
+        self.assertEqual(len(pump_entities), 36)
+        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 36)
+        outdoor = next(entity for entity in pump_entities if entity.entity_id == "sensor.vp_utetemperatur")
+        self.assertTrue(outdoor.available)
+        self.assertEqual(outdoor.native_value, 0)
+        self.coordinator.data["VP_UTETEMPERATUR"] = None
+        self.assertFalse(outdoor.available)
+        control = pump_entities[-1]
+        self.assertEqual(control.native_current_temperature, 20)
+        await control.async_set_temperature(temperature=21)
+        self.assertEqual(control.native_target_temperature, 21)
+        self.coordinator.last_update_success = False
+        self.assertFalse(control.available)
+        hass.data["heat_pump_curve_optimizer"][entry.entry_id].modbus = None
+        entities = []
+        await sensor.async_setup_entry(hass, entry, entities.extend)
+        await binary.async_setup_entry(hass, entry, entities.extend)
+        await climate.async_setup_entry(hass, entry, entities.extend)
+        self.assertEqual(len(entities), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,9 +4,10 @@
   "codeowners": ["@Highland7471"],
   "config_flow": true,
   "dependencies": ["http", "lovelace"],
+  "after_dependencies": ["modbus"],
   "documentation": "https://github.com/Highland7471/Scandinavia-9000-kurva",
-  "iot_class": "calculated",
-  "requirements": [],
-  "version": "2026.12.2",
+  "iot_class": "local_polling",
+  "requirements": ["pymodbus==3.13.1"],
+  "version": "2026.12.3",
   "issue_tracker": "https://github.com/Highland7471/Scandinavia-9000-kurva/issues"
 }

@@ -22,6 +22,11 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         config_entries.ConfigEntry = object
         core = ModuleType("homeassistant.core")
         core.HomeAssistant = object
+        constants = ModuleType("homeassistant.const")
+        constants.EVENT_HOMEASSISTANT_STOP = "homeassistant_stop"
+        exceptions = ModuleType("homeassistant.exceptions")
+        exceptions.ConfigEntryError = type("ConfigEntryError", (Exception,), {})
+        exceptions.ConfigEntryNotReady = type("ConfigEntryNotReady", (Exception,), {})
         http = ModuleType("homeassistant.helpers.http")
         http.HomeAssistantView = type("HomeAssistantView", (), {})
         lovelace = ModuleType("homeassistant.components.lovelace")
@@ -37,6 +42,8 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
             "homeassistant": ModuleType("homeassistant"),
             "homeassistant.config_entries": config_entries,
             "homeassistant.core": core,
+            "homeassistant.const": constants,
+            "homeassistant.exceptions": exceptions,
             "homeassistant.components": ModuleType("homeassistant.components"),
             "homeassistant.components.lovelace": lovelace,
             "homeassistant.components.lovelace.resources": resource_module,
@@ -146,6 +153,88 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
                 ) as response:
                     self.assertEqual(response.status, 200)
                     self.assertEqual(await response.text(), "second version, updated")
+
+    def entry_context(self, *, enabled=True):
+        entry = SimpleNamespace(
+            entry_id="pump",
+            data={
+                "modbus_enabled": enabled,
+                "modbus_host": "pump.local",
+                "modbus_port": 502,
+                "modbus_device_address": 127,
+            },
+            options={},
+            async_on_unload=Mock(),
+            add_update_listener=Mock(return_value=lambda: None),
+        )
+        self.hass.config_entries = SimpleNamespace(
+            async_entries=Mock(return_value=[entry]),
+            async_forward_entry_setups=AsyncMock(),
+            async_unload_platforms=AsyncMock(return_value=True),
+        )
+        self.hass.bus = SimpleNamespace(async_listen_once=Mock(return_value=lambda: None))
+        curve = SimpleNamespace(
+            modbus=None, async_initialize=AsyncMock(return_value=lambda: None),
+            async_config_entry_first_refresh=AsyncMock(),
+        )
+        pump = SimpleNamespace(close=Mock(), async_config_entry_first_refresh=AsyncMock())
+        module = ModuleType("_frontend_test.modbus_coordinator")
+        module.ModbusCoordinator = Mock(return_value=pump)
+        return entry, curve, pump, module
+
+    async def test_direct_modbus_setup_and_socket_cleanup_callbacks(self):
+        entry, curve, pump, module = self.entry_context()
+        with patch.object(self.module, "CurveCoordinator", return_value=curve), patch.dict(
+            sys.modules, {"_frontend_test.modbus_coordinator": module}
+        ):
+            self.assertTrue(await self.module.async_setup_entry(self.hass, entry))
+        pump.async_config_entry_first_refresh.assert_awaited_once()
+        self.assertIs(curve.modbus, pump)
+        self.hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(
+            entry, ["sensor", "binary_sensor", "climate"]
+        )
+        callbacks = [call.args[0] for call in entry.async_on_unload.call_args_list]
+        self.assertIn(pump.close, callbacks)
+        stop_callback = self.hass.bus.async_listen_once.call_args.args[1]
+        stop_callback(None)
+        pump.close.assert_called_once()
+        self.assertTrue(await self.module.async_unload_entry(self.hass, entry))
+        self.assertNotIn(entry.entry_id, self.hass.data[self.module.DOMAIN])
+
+    async def test_disabled_modbus_preserves_existing_recommendation_mode(self):
+        entry, curve, pump, module = self.entry_context(enabled=False)
+        with patch.object(self.module, "CurveCoordinator", return_value=curve), patch.dict(
+            sys.modules, {"_frontend_test.modbus_coordinator": module}
+        ):
+            self.assertTrue(await self.module.async_setup_entry(self.hass, entry))
+        module.ModbusCoordinator.assert_not_called()
+        curve.async_config_entry_first_refresh.assert_awaited_once()
+
+    async def test_yaml_and_duplicate_entries_block_second_connection(self):
+        entry, curve, pump, module = self.entry_context()
+        self.hass.data[self.module.DOMAIN]["_yaml_modbus_endpoints"] = {("pump.local", 502)}
+        with patch.object(self.module, "CurveCoordinator", return_value=curve), patch.dict(
+            sys.modules, {"_frontend_test.modbus_coordinator": module}
+        ):
+            with self.assertRaisesRegex(self.module.ConfigEntryError, "YAML"):
+                await self.module.async_setup_entry(self.hass, entry)
+            self.hass.data[self.module.DOMAIN]["_yaml_modbus_endpoints"] = set()
+            other = SimpleNamespace(entry_id="other", data=entry.data, options={})
+            self.hass.config_entries.async_entries.return_value = [entry, other]
+            with self.assertRaisesRegex(self.module.ConfigEntryError, "already configured"):
+                await self.module.async_setup_entry(self.hass, entry)
+        module.ModbusCoordinator.assert_not_called()
+
+    async def test_failed_first_modbus_refresh_closes_socket(self):
+        entry, curve, pump, module = self.entry_context()
+        pump.async_config_entry_first_refresh.side_effect = self.module.ConfigEntryNotReady()
+        with patch.object(self.module, "CurveCoordinator", return_value=curve), patch.dict(
+            sys.modules, {"_frontend_test.modbus_coordinator": module}
+        ), self.assertRaises(self.module.ConfigEntryNotReady):
+            await self.module.async_setup_entry(self.hass, entry)
+        pump.close.assert_called_once()
+        curve.async_initialize.assert_not_awaited()
+        self.hass.config_entries.async_forward_entry_setups.assert_not_awaited()
 
 
 if __name__ == "__main__":

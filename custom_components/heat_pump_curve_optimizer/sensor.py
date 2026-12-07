@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -12,6 +12,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, TARGET_HEATING_FRACTION
 from .coordinator import CurveCoordinator
+from .modbus_coordinator import ModbusCoordinator
+from .modbus_entity import ModbusEntity
+from .modbus_registers import Register, SENSORS
 
 
 async def async_setup_entry(
@@ -19,7 +22,21 @@ async def async_setup_entry(
 ) -> None:
     """Create recommendation and status sensors."""
     coordinator: CurveCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([CurveRecommendation(coordinator, entry), CurveStatus(coordinator, entry)])
+    entities: list[SensorEntity] = [CurveRecommendation(coordinator, entry), CurveStatus(coordinator, entry)]
+    if coordinator.modbus is not None:
+        entities.extend(ModbusSensor(coordinator.modbus, register) for register in SENSORS)
+    async_add_entities(entities)
+
+
+class ModbusSensor(ModbusEntity, SensorEntity):
+    def __init__(self, coordinator: ModbusCoordinator, register: Register) -> None:
+        super().__init__(coordinator, register)
+        self._attr_native_unit_of_measurement = register.unit
+        self._attr_state_class = SensorStateClass(register.state_class)
+
+    @property
+    def native_value(self) -> float | int | None:
+        return self.coordinator.data.get(self.register.name)
 
 
 class CurveRecommendation(CoordinatorEntity[CurveCoordinator], SensorEntity):

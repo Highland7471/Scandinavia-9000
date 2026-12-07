@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from functools import partial
 import logging
 import math
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from homeassistant.components.recorder.history import get_significant_states
 from homeassistant.config_entries import ConfigEntry
@@ -40,6 +40,9 @@ from .curve_optimizer import Recommendation, Room, recommend
 from .heating_history import HeatingHistory, VALID_ACTIONS
 
 _LOGGER = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from .modbus_coordinator import ModbusCoordinator
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,7 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
     """Read inputs and calculate advice without writing to devices."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.modbus: ModbusCoordinator | None = None
         self.settings = {**entry.data, **entry.options}
         interval_hours = _number(self.settings.get(CALCULATION_INTERVAL, 48))
         if interval_hours is None or interval_hours not in (24, 48, 72):
@@ -100,6 +104,7 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
             hass,
             _LOGGER,
             name="Scandinavia 9000",
+            config_entry=entry,
             update_interval=timedelta(hours=interval_hours),
         )
 

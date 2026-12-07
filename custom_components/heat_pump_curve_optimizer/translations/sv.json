@@ -3,9 +3,13 @@
     "step": {
       "user": {
         "title": "Rekommendationer för värmekurvan",
-        "description": "Välj indata. Integrationen ger endast rekommendationer och ändrar aldrig värmepumpen.",
+        "description": "Kurvrekommendationerna ändrar aldrig pumpen. Direkt Modbus läser CCVPRO 2-register och tillåter manuell ändring av radiatorstopp. Ta bort pumpens YAML-anslutning och starta om innan läget aktiveras. Tomma sensorval i direktläge använder de flyttade VP-entiteterna.",
         "data": {
           "name": "Namn",
+          "modbus_enabled": "Använd direkt Modbus TCP",
+          "modbus_host": "Värmepumpens IP-adress eller värdnamn",
+          "modbus_port": "Modbus TCP-port",
+          "modbus_device_address": "Modbus-enhetsadress",
           "thermostats": "Rumstermostater",
           "outdoor_temp_entity": "Utetemperatur",
           "supply_temp_entity": "Faktisk framledningstemperatur",
@@ -25,7 +29,9 @@
     },
     "error": {
       "thermostats_required": "Välj minst en termostat.",
-      "guardrail_invalid": "Ange en temperaturgräns mellan 0,5 och 5 °C i steg om 0,5 °C."
+      "guardrail_invalid": "Ange en temperaturgräns mellan 0,5 och 5 °C i steg om 0,5 °C.",
+      "modbus_invalid": "Ange en värd, port 1–65535 och enhetsadress 1–247.",
+      "inputs_required": "Välj alla fyra sensorer eller aktivera direkt Modbus."
     }
   },
   "entity": {
@@ -48,8 +54,12 @@
     "step": {
       "init": {
         "title": "Indata för värmekurvan",
-        "description": "Integrationen ger endast rekommendationer och ändrar aldrig värmepumpen.",
+        "description": "Kurvrekommendationerna ändrar aldrig pumpen. Direkt Modbus läser CCVPRO 2-register och tillåter manuell ändring av radiatorstopp. Ta bort pumpens YAML-anslutning och starta om innan läget aktiveras. Tomma sensorval i direktläge använder de flyttade VP-entiteterna.",
         "data": {
+          "modbus_enabled": "Använd direkt Modbus TCP",
+          "modbus_host": "Värmepumpens IP-adress eller värdnamn",
+          "modbus_port": "Modbus TCP-port",
+          "modbus_device_address": "Modbus-enhetsadress",
           "thermostats": "Rumstermostater",
           "outdoor_temp_entity": "Utetemperatur",
           "supply_temp_entity": "Faktisk framledningstemperatur",
@@ -69,7 +79,9 @@
     },
     "error": {
       "thermostats_required": "Välj minst en termostat.",
-      "guardrail_invalid": "Ange en temperaturgräns mellan 0,5 och 5 °C i steg om 0,5 °C."
+      "guardrail_invalid": "Ange en temperaturgräns mellan 0,5 och 5 °C i steg om 0,5 °C.",
+      "modbus_invalid": "Ange en värd, port 1–65535 och enhetsadress 1–247.",
+      "inputs_required": "Välj alla fyra sensorer eller aktivera direkt Modbus."
     }
   }
 }

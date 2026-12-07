@@ -1,7 +1,8 @@
 # Konfigurera Scandinavia 9000
 
-Integrationen ger endast rekommendationer. Den ändrar inte värmepumpens
-inställningar eller termostater. Den fungerar även med andra värmepumpar som
+Kurvoptimeraren ger endast rekommendationer. Den ändrar inte automatiskt
+värmepumpens inställningar eller termostater. Direkt Modbus är valbart och
+bevarar den manuella inställningen av radiatorstopp. Den fungerar även med andra värmepumpar som
 använder reglersystemet CCVPRO 2 System 1, förutsatt att nödvändiga temperaturer,
 kurvvärden och termostatdata finns som entiteter i Home Assistant.
 
@@ -63,3 +64,50 @@ senast uppdaterade värdena.
 
 Äldre konfigurationer behöver kompletteras med de nya valen under
 **Konfigurera**. Gamla inställningar för automatisk styrning används inte.
+
+## Steg 1: flytta värmepumpens Modbus från YAML
+
+Detta gäller den befintliga CCVPRO 2-profilen, inte valfria andra pumpars register.
+Elmätarens anslutning **Värmepump-el** ska ligga kvar i YAML.
+
+1. Installera integrationens nya version men lämna **Använd direkt Modbus TCP**
+   avstängt tills övergången görs. Befintliga installationer ändras inte automatiskt.
+2. Spara en säkerhetskopia av din YAML. Kontrollera vilka VP-entiteter som
+   används av integrationen, automationer, skript, hjälpare och dashboards.
+   Notera eventuella namnbyten som gjorts sedan den ursprungliga YAML-konfigurationen.
+3. Ta bort endast anslutningen **Varmepump** under `modbus:`, inklusive dess
+   `climates`, `sensors` och `binary_sensors`. Behåll `modbus:` och den separata
+   elmätaranslutningen. Ta inte bort andra inställningar eller referenser till VP-entiteterna.
+4. Kontrollera Home Assistants konfiguration och starta om. Detta stoppar den
+   gamla anslutningen innan integrationens anslutning aktiveras.
+5. Öppna **Scandinavia 9000 → Konfigurera**. Aktivera **Använd direkt Modbus TCP**,
+   ange värmepumpens befintliga IP-adress, port **502** och enhetsadress **127**.
+   Behåll redan valda sensorer om deras ID:n motsvarar de flyttade entiteterna.
+   Vid en ny installation kan de fyra sensorvalen lämnas tomma i direktläge:
+   utetemperatur, framledning, lutning och rumsnivå får då sina ursprungliga VP-ID:n.
+6. Kontrollera de **24 sensorerna**, **11 drift-/larmflaggorna** och
+   `climate.vp_radiator_stopp_clim`. Jämför värden, enheter och entity-ID:n med
+   de gamla. Kontrollera att dashboards, historik, hjälpare, automationer och
+   kurvoptimerarens indata fungerar utan extra `_2`-entiteter. Om ID:n skiljer
+   sig, lös konflikten via entitetsregistret och uppdatera berörda referenser
+   innan manuell styrning används. Radera inte registerposter för att tvinga namn.
+
+Temperaturerna läses som signerade 16-bitarsvärden; drifttids-/starträknarna är
+osignerade 32-bitarsvärden utan ordväxling. Samma adresser, skalningar, enheter
+och tillståndsklasser används som i den gamla YAML-konfigurationen.
+Avläsningsintervallet är 60 sekunder, förutom `binary_sensor.vp_cp` som behåller
+YAML-standardvärdet 15 sekunder. Registerfel gör den berörda entiteten
+otillgänglig och loggas; ett kommunikationsavbrott gör pumpentiteterna otillgängliga.
+
+Radiatorstopp visar samma börvärde som både aktuell temperatur och måltemperatur,
+precis som tidigare. En **manuell** temperaturändring mellan 10 och 25 °C skriver
+till holding-register **603** med funktion **16** och verifierar svaret genom
+återläsning. Inga andra register skrivs. Kurvrekommendationerna ändrar aldrig
+värmepumpen automatiskt. Detaljerade larm och ytterligare styrning kommer i senare steg.
+
+### Återgång
+
+Stäng av direkt Modbus, återställ den säkerhetskopierade **Varmepump**-anslutningen
+i YAML, kontrollera konfigurationen och starta om. Nya registerposter kan reservera
+de tidigare ID:na; lös vid behov namnkonflikter via Home Assistants
+entitetsregister och kontrollera alla referenser igen. Ändra aldrig `.storage` direkt.

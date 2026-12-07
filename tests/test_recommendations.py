@@ -33,6 +33,7 @@ def load_modules():
 
         def __init__(self, hass, *args, **kwargs):
             self.hass = hass
+            self.config_entry = kwargs["config_entry"]
             self.update_interval = kwargs.get("update_interval")
             self.data = None
             self.refresh_requests = 0

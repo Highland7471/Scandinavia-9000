@@ -3,9 +3,13 @@
     "step": {
       "user": {
         "title": "Scandinavia 9000",
-        "description": "Choose the inputs. This integration provides advice only and never changes the heat pump.",
+        "description": "Curve recommendations never change the pump. Optional direct Modbus reads the CCVPRO 2 registers and allows manual radiator-stop adjustment. Remove the pump's YAML hub and restart before enabling it. In direct mode, blank sensor inputs use the migrated VP entities.",
         "data": {
           "name": "Name",
+          "modbus_enabled": "Use direct Modbus TCP",
+          "modbus_host": "Heat pump IP address or hostname",
+          "modbus_port": "Modbus TCP port",
+          "modbus_device_address": "Modbus device address",
           "thermostats": "Room thermostats",
           "outdoor_temp_entity": "Outdoor temperature",
           "supply_temp_entity": "Actual supply temperature",
@@ -25,7 +29,9 @@
     },
     "error": {
       "thermostats_required": "Choose at least one thermostat.",
-      "guardrail_invalid": "Set the other-room temperature guardrail from 0.5 to 5 °C in 0.5 °C steps."
+      "guardrail_invalid": "Set the other-room temperature guardrail from 0.5 to 5 °C in 0.5 °C steps.",
+      "modbus_invalid": "Enter a host, port 1–65535 and device address 1–247.",
+      "inputs_required": "Choose all four sensor inputs, or enable direct Modbus."
     }
   },
   "entity": {
@@ -48,8 +54,12 @@
     "step": {
       "init": {
         "title": "Curve recommendation inputs",
-        "description": "This integration provides advice only and never changes the heat pump.",
+        "description": "Curve recommendations never change the pump. Optional direct Modbus reads the CCVPRO 2 registers and allows manual radiator-stop adjustment. Remove the pump's YAML hub and restart before enabling it. In direct mode, blank sensor inputs use the migrated VP entities.",
         "data": {
+          "modbus_enabled": "Use direct Modbus TCP",
+          "modbus_host": "Heat pump IP address or hostname",
+          "modbus_port": "Modbus TCP port",
+          "modbus_device_address": "Modbus device address",
           "thermostats": "Room thermostats",
           "outdoor_temp_entity": "Outdoor temperature",
           "supply_temp_entity": "Actual supply temperature",
@@ -69,7 +79,9 @@
     },
     "error": {
       "thermostats_required": "Choose at least one thermostat.",
-      "guardrail_invalid": "Set the other-room temperature guardrail from 0.5 to 5 °C in 0.5 °C steps."
+      "guardrail_invalid": "Set the other-room temperature guardrail from 0.5 to 5 °C in 0.5 °C steps.",
+      "modbus_invalid": "Enter a host, port 1–65535 and device address 1–247.",
+      "inputs_required": "Choose all four sensor inputs, or enable direct Modbus."
     }
   }
 }
