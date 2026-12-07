@@ -1,5 +1,8 @@
 # Scandinavia 9000
 
+> **Work in progress:** This project is under active development. More features
+> will be added step by step.
+
 A Home Assistant custom integration that recommends, but **never automatically changes**, a
 heat pump's curve setting at 0 °C outdoor temperature. It can be used with any
 heat pump exposing the necessary entities, including other heat pumps with a
