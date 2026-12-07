@@ -1,4 +1,4 @@
-"""Constants for Heat Pump Curve Optimizer"""
+"""Constants for Scandinavia 9000."""
 
 DOMAIN = "heat_pump_curve_optimizer"
 ROOM_TEMPERATURE_GUARDRAIL = "room_temperature_guardrail"

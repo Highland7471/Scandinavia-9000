@@ -26,7 +26,7 @@ homeassistant:
 Filen: `packages/heat_pump.yaml`
 
 ```yaml
-# Heat Pump Curve Optimizer - YAML Configuration
+# Scandinavia 9000 - YAML Configuration
 # För Scandinavia 9000 med 3 rumsgivare
 
 ##############################################

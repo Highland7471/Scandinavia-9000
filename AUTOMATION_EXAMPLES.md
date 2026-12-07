@@ -1,4 +1,4 @@
-# Automation Examples - Heat Pump Curve Optimizer
+# Automation Examples - Scandinavia 9000
 
 ## 🤖 Praktiska Automationsmall
 

@@ -99,7 +99,7 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
         super().__init__(
             hass,
             _LOGGER,
-            name="Heat Pump Curve Optimizer",
+            name="Scandinavia 9000",
             update_interval=timedelta(hours=interval_hours),
         )
 

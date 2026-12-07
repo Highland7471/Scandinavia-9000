@@ -31,7 +31,7 @@ Du har nu en **komplett Home Assistant-integration** för värmepumpkurvoptimeri
 1. Kopiera filerna till custom_components/heat_pump_curve_optimizer/
 2. Starta om Home Assistant
 3. Settings → Integrations → Create
-4. Sök "Heat Pump Curve Optimizer"
+4. Sök "Scandinavia 9000"
 5. Följ 4-stegs GUI
 ```
 
@@ -85,7 +85,7 @@ Vänta 2-5 minuter
 ### Steg 4: Skapa Integrationen
 ```
 Settings → Integrations → Create Integration
-Sök: "Heat Pump Curve Optimizer"
+Sök: "Scandinavia 9000"
 Följ 4 steg:
   1. Värmepump + Utetemp
   2. Rumsgivare

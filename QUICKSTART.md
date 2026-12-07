@@ -71,13 +71,13 @@ Vänta tills den startar om (2-5 minuter).
 1. **Settings → Devices & Services → Integrations**
 2. **Klick: "Create Integration"** (blå knapp nere till höger)
 3. Sök: **"Heat Pump"**
-4. Klick: **"Heat Pump Curve Optimizer"**
+4. Klick: **"Scandinavia 9000"**
 
 ### Följ de 4 Stegen
 
 #### **Steg 1/4: Grundkonfiguration**
 ```
-Namn:                "Heat Pump Curve"
+Namn:                "Scandinavia 9000"
 Värmepump:           climate.scandinavia_9000
 Utetemperatur:       sensor.outdoor_temperature
 Måltemperatur:       21 °C
@@ -147,7 +147,7 @@ Sök efter:
 - `sensor.heat_pump_curve_offset` ← Offset
 
 ### C. Se på Dashboard
-1. **Klick: Heat Pump Curve** i Integrations-listan
+1. **Klick: Scandinavia 9000** i Integrations-listan
 2. Du bör se ett **Thermostat-kort**
 3. Klick på det för att se alla attribut
 

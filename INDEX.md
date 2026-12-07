@@ -1,4 +1,4 @@
-# 🏠 Heat Pump Curve Optimizer - Komplett Paket
+# 🏠 Scandinavia 9000 - Komplett Paket
 
 **En intelligent Home Assistant-integration för värmepumpkurvoptimering**
 
@@ -37,7 +37,7 @@ custom_components/heat_pump_curve_optimizer/
 1. **Kopiera** de 8 integrationsfilen till `custom_components/`
 2. **Starta om** Home Assistant
 3. **Öppna:** Settings → Integrations → Create
-4. **Sök:** "Heat Pump Curve Optimizer"
+4. **Sök:** "Scandinavia 9000"
 5. **Följ** 4-steg guiden och välj dina sensorer/entiteter
 
 👉 **[Detaljerad steg-för-steg guide →](./QUICKSTART.md)**

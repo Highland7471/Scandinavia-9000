@@ -32,7 +32,7 @@ def _schema(values: dict[str, Any], *, include_name: bool) -> probatio.Schema:
 
     fields: dict[Any, Any] = {}
     if include_name:
-        fields[probatio.Required("name", default=values.get("name", "Heat Pump Curve"))] = str
+        fields[probatio.Required("name", default=values.get("name", "Scandinavia 9000"))] = str
     fields[required(THERMOSTATS)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="climate", multiple=True)
     )

@@ -1,4 +1,4 @@
-# Heat Pump Curve Optimizer
+# Scandinavia 9000
 
 A Home Assistant custom integration that recommends, but **never changes**, a
 heat pump's curve setting at 0 °C outdoor temperature. It can be used with any
@@ -7,7 +7,7 @@ required.
 
 Copy `custom_components/heat_pump_curve_optimizer` to Home Assistant's
 `config/custom_components/heat_pump_curve_optimizer` and restart Home Assistant.
-Then add **Heat Pump Curve Optimizer** under Settings > Devices & services.
+Then add **Scandinavia 9000** under Settings > Devices & services.
 Alternatively, add this repository as a custom HACS integration.
 
 The dashboard card is bundled with the integration and updates with it. In
@@ -63,6 +63,10 @@ history coverage contain the latest hourly values.
 Existing installations of the older optimizer must open **Configure** and
 select the new inputs. Old automatic-control settings are not used; the old
 climate and number platforms are no longer loaded.
+
+Versions use `YYYY.MM.sequence`. The sequence starts at 1 each month and
+increments with each published change; for example, `2026.12.1`, then
+`2026.12.2`.
 
 For Swedish configuration instructions see
 [CONFIGURATION_INSTRUCTIONS.md](CONFIGURATION_INSTRUCTIONS.md).

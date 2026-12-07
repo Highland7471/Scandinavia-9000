@@ -94,6 +94,8 @@ class ConfigFlowTests(unittest.TestCase):
             ),
         )
         self.assertEqual(len(fields), 8)
+        self.assertEqual(fields[0]["name"], "name")
+        self.assertEqual(fields[0]["default"], "Scandinavia 9000")
         self.assertEqual(fields[-2]["name"], "calculation_interval_hours")
         self.assertEqual(fields[-2]["default"], 48)
         self.assertEqual(fields[-1]["name"], "room_temperature_guardrail")

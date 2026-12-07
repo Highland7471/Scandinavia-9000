@@ -1,4 +1,4 @@
-# 🏠 Heat Pump Curve Optimizer - KOMPLETT PAKET
+# 🏠 Scandinavia 9000 - KOMPLETT PAKET
 
 **Version 1.0.0** | **Skapad:** 2024-11-27
 
@@ -115,7 +115,7 @@ Vänta 2-5 minuter
 ```
 Settings → Integrations → Create
 Sök: "Heat Pump"
-Klicka: Heat Pump Curve Optimizer
+Klicka: Scandinavia 9000
 ```
 
 ### 4️⃣ Följ Wizard

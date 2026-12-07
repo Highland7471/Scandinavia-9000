@@ -86,7 +86,7 @@ Använd denna checklista för att följa installationen steg-för-steg.
 - [ ] Öppnat Settings → Devices & Services → Integrations
 - [ ] Klickat "Create Integration"
 - [ ] Sökt efter "Heat Pump"
-- [ ] Valt "Heat Pump Curve Optimizer"
+- [ ] Valt "Scandinavia 9000"
 - [ ] Fyllt i:
   - [ ] Namn: `_________________________`
   - [ ] Värmepump: `climate._________________________`
@@ -124,7 +124,7 @@ Använd denna checklista för att följa installationen steg-för-steg.
 
 ### Integration Skapad
 - [ ] Integrationern syns i Settings → Devices & Services
-- [ ] Namn: `Heat Pump Curve Optimizer`
+- [ ] Namn: `Scandinavia 9000`
 - [ ] Status: OK/Aktiv
 
 ### Entiteter Skapade

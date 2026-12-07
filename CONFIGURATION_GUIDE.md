@@ -1,4 +1,4 @@
-# Konfigurationsguide - Heat Pump Curve Optimizer
+# Konfigurationsguide - Scandinavia 9000
 
 ## 🎯 Steg 1-4: Konfigureringsflödet
 
@@ -6,7 +6,7 @@ Integrationen har ett **4-stegs GUI-flöde** som gör det enkelt att välja enti
 
 ### **Steg 1: Grundkonfiguration**
 ```
-Namn: Heat Pump Curve                    ← Vad vill du kalla integrationen?
+Namn: Scandinavia 9000                    ← Vad vill du kalla integrationen?
 Värmepump: climate.scandinavia_9000      ← Din värmepumpens climate-entitet
 Utetemperatur: sensor.outdoor_temp       ← Väderdata eller utesensor
 Måltemperatur: 21°C                      ← Önskad inomhustemperatur
@@ -93,7 +93,7 @@ Om du föredrar YAML kan du också konfigurera det manuellt:
 ```yaml
 # configuration.yaml
 heat_pump_curve_optimizer:
-  - name: "Heat Pump Curve"
+  - name: "Scandinavia 9000"
     heat_pump_entity: "climate.scandinavia_9000"
     outdoor_temp_entity: "sensor.outdoor_temperature"
     room_temp_entities:
@@ -215,7 +215,7 @@ Du kan styra manuellt tills du känner dig säker.
 För att uppdatera rumsgivare eller styrentiteter:
 
 1. Settings → Integrations
-2. Heat Pump Curve Optimizer → Tre prickar → Edit
+2. Scandinavia 9000 → Tre prickar → Edit
 3. Gå genom stegen och ändra
 4. Spara
 

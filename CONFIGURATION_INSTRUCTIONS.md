@@ -1,4 +1,4 @@
-# Konfigurera Heat Pump Curve Optimizer
+# Konfigurera Scandinavia 9000
 
 Integrationen ger endast rekommendationer. Den ändrar inte värmepumpens
 inställningar eller termostater.
@@ -10,7 +10,7 @@ Om resurserna hanteras i YAML registreras JavaScript-modulen
 webbläsaren efter installation eller uppdatering.
 
 1. Öppna **Inställningar → Enheter och tjänster** i Home Assistant.
-2. Lägg till **Heat Pump Curve Optimizer**, eller välj **Konfigurera** för en
+2. Lägg till **Scandinavia 9000**, eller välj **Konfigurera** för en
    befintlig installation.
 3. Välj minst en rumstermostat. Varje termostat måste ha aktuell temperatur och
    sitt eget börvärde i °C.
