@@ -6,7 +6,7 @@ import sys
 import tempfile
 from types import ModuleType, SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "heat_pump_curve_optimizer"
@@ -74,16 +74,20 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         )
         self.hass = hass
         self.assertTrue(await self.module.async_setup(hass, {}))
-        view = hass.http.register_view.call_args.args[0]
-        self.assertFalse(view.requires_auth)
+        views = [call.args[0] for call in hass.http.register_view.call_args_list]
+        self.assertEqual(len(views), 2)
+        for view in views:
+            self.assertFalse(view.requires_auth)
         app = web.Application()
-        app.router.add_get(view.url, view.get)
+        for view in views:
+            app.router.add_get(view.url, view.get)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
         site = web.TCPSite(self.runner, "127.0.0.1", 0)
         await site.start()
         port = site._server.sockets[0].getsockname()[1]
-        self.url = f"http://127.0.0.1:{port}{view.url}"
+        self.url = f"http://127.0.0.1:{port}{self.module.CARD_URL}"
+        self.controls_url = f"http://127.0.0.1:{port}{self.module.CONTROLS_CARD_URL}"
         self.client = ClientSession()
 
     async def test_migrates_existing_resource_without_duplicate(self):
@@ -96,15 +100,22 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         self.resources.async_update_item.assert_awaited_once_with(
             "old", {"url": self.module.CARD_URL, "res_type": "module"}
         )
-        self.resources.async_create_item.assert_not_awaited()
+        self.resources.async_create_item.assert_awaited_once_with(
+            {"url": self.module.CONTROLS_CARD_URL, "res_type": "module"}
+        )
 
     async def test_registers_new_resource_once(self):
-        self.resources.async_create_item.assert_awaited_once_with(
-            {"url": self.module.CARD_URL, "res_type": "module"}
+        self.resources.async_create_item.assert_has_awaits(
+            [
+                call({"url": self.module.CARD_URL, "res_type": "module"}),
+                call({"url": self.module.CONTROLS_CARD_URL, "res_type": "module"}),
+            ],
+            any_order=False,
         )
         self.resources.async_create_item.reset_mock()
         self.resources.async_items.return_value = [
-            {"id": "new", "url": self.module.CARD_URL, "type": "module"}
+            {"id": "chart", "url": self.module.CARD_URL, "type": "module"},
+            {"id": "controls", "url": self.module.CONTROLS_CARD_URL, "type": "module"},
         ]
         await self.module.async_setup(self.hass, {})
         self.resources.async_create_item.assert_not_awaited()
@@ -118,7 +129,9 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         ]
         with self.assertLogs(self.module.__name__, level="WARNING"):
             await self.module.async_setup(self.hass, {})
-        self.resources.async_create_item.assert_not_awaited()
+        self.resources.async_create_item.assert_awaited_once_with(
+            {"url": self.module.CONTROLS_CARD_URL, "res_type": "module"}
+        )
         self.resources.async_update_item.assert_not_awaited()
 
     async def test_yaml_resources_are_not_modified(self):
@@ -138,6 +151,12 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(response.headers["Cache-Control"], "no-cache")
             self.assertIn("class VarmekurvaCard", await response.text())
+
+    async def test_serves_separate_controls_card(self):
+        async with self.client.get(self.controls_url) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-cache")
+            self.assertIn("class VarmekurvaControlsCard", await response.text())
 
     async def test_updated_card_is_served_on_revalidation(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -6,11 +6,12 @@ bevarar den manuella inställningen av radiatorstopp. Den fungerar även med and
 använder reglersystemet CCVPRO 2 System 1, förutsatt att nödvändiga temperaturer,
 kurvvärden och termostatdata finns som entiteter i Home Assistant.
 
-Kortet följer med integrationens uppdateringar. I lagringsläge registreras
-kortets resurs automatiskt och en befintlig `/local/varmekurva-card.js` ersätts.
-Om resurserna hanteras i YAML registreras JavaScript-modulen
-`/heat_pump_curve_optimizer/varmekurva-card.js` där i stället. Ladda om
-webbläsaren efter installation eller uppdatering.
+Värmekurvekortet och det separata reglagekortet följer med integrationens
+uppdateringar. I lagringsläge registreras båda resurserna automatiskt och en
+befintlig `/local/varmekurva-card.js` ersätts. Om resurserna hanteras i YAML
+registreras JavaScript-modulerna `/heat_pump_curve_optimizer/varmekurva-card.js`
+och `/heat_pump_curve_optimizer/varmekurva-controls-card.js` där i stället.
+Ladda om webbläsaren efter installation eller uppdatering.
 
 1. Öppna **Inställningar → Enheter och tjänster** i Home Assistant.
 2. Lägg till **Scandinavia 9000**, eller välj **Konfigurera** för en
@@ -106,7 +107,12 @@ till holding-register **603** med funktion **16** och verifierar svaret genom
 Kurvrekommendationerna ändrar aldrig värmepumpen automatiskt. Detaljerade larm
 och ytterligare styrning kommer i senare steg.
 
-När direkt Modbus är aktiverat visas även två manuella reglage i värmekurvekortet:
+När direkt Modbus är aktiverat kan du lägga till ett separat kort av typen
+`custom:varmekurva-controls-card` på valfri dashboardvy. Det visar två manuella reglage:
+
+```yaml
+type: custom:varmekurva-controls-card
+```
 
 - **Kurvlutning** (register **805**): 30–50, steg om 1. Intervallet följer
   manualens riktvärden, men är inte en tillverkarverifierad hårdvarugräns.

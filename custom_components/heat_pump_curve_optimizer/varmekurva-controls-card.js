@@ -1,0 +1,132 @@
+class VarmekurvaControlsCard extends HTMLElement {
+  setConfig(config = {}) {
+    this.config = config;
+    this._controlIds = {
+      slope: config.lutning_control || "number.vp_vs1_kurva_lutning",
+      level: config.niva_control || "number.vp_vs1_kurva_rum_niva",
+    };
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+  }
+
+  set hass(hass) {
+    if (!this.config) return;
+    this._hass = hass;
+    this._writeMessages ??= {};
+    this._pendingControlValues ??= {};
+    const controls = [
+      { entityId: this._controlIds.slope, label: "Kurvlutning vid 0 °C" },
+      { entityId: this._controlIds.level, label: "Rumsnivå / parallellförskjutning" },
+    ].filter(({ entityId }) => hass.states[entityId]);
+    this.render(controls);
+  }
+
+  async writeCurveControl(entityId, value) {
+    if (!Object.values(this._controlIds).includes(entityId)) {
+      throw new Error("Okänt kurvreglage.");
+    }
+    const entity = this._hass?.states?.[entityId];
+    if (!entity || ["unknown", "unavailable"].includes(entity.state)) {
+      throw new Error("Aktuellt registervärde är inte tillgängligt.");
+    }
+    const min = Number(entity.attributes?.min);
+    const max = Number(entity.attributes?.max);
+    const step = Number(entity.attributes?.step);
+    if (!Number.isFinite(value) || !Number.isFinite(min) ||
+        !Number.isFinite(max) || !Number.isFinite(step) || step <= 0 ||
+        value < min || value > max ||
+        Math.abs((value - min) / step - Math.round((value - min) / step)) > 1e-8) {
+      throw new Error(`Ange ett värde mellan ${min} och ${max} i steg om ${step}.`);
+    }
+    await this._hass.callService("number", "set_value", {
+      entity_id: entityId,
+      value,
+    });
+  }
+
+  render(controls) {
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    })[character]);
+    const controlsHtml = controls.length
+      ? controls.map(({ entityId, label }) => {
+        const entity = this._hass.states[entityId];
+        const attrs = entity?.attributes || {};
+        const unavailable = ["unknown", "unavailable"].includes(entity.state);
+        const value = this._pendingControlValues[entityId] ?? entity.state;
+        return `<form class="curve-control" data-entity-id="${escapeHtml(entityId)}">
+          <label>${escapeHtml(label)}</label>
+          <input type="number" aria-label="${escapeHtml(label)}"
+            min="${escapeHtml(attrs.min)}" max="${escapeHtml(attrs.max)}"
+            step="${escapeHtml(attrs.step)}" value="${escapeHtml(value)}"
+            ${unavailable ? "disabled" : ""}>
+          <button type="submit" ${unavailable ? "disabled" : ""}>Spara</button>
+          <output aria-live="polite">${escapeHtml(this._writeMessages[entityId] || "")}</output>
+        </form>`;
+      }).join("")
+      : "<p>Manuella reglage saknas. Aktivera direkt Modbus för att styra värmepumpen.</p>";
+    this.shadowRoot.innerHTML = `
+      <style>
+        ha-card { padding: 16px; }
+        h2 { font-size: 20px; font-weight: 500; margin: 0 0 6px; }
+        p { color: var(--secondary-text-color); font-size: 13px; margin: 5px 0 10px; }
+        .curve-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+        .curve-control label { flex: 1 1 180px; }
+        .curve-control input { box-sizing: border-box; max-width: 120px; padding: 8px; }
+        .curve-control button { padding: 8px 12px; }
+        .curve-control output { flex-basis: 100%; color: var(--secondary-text-color); font-size: 12px; }
+      </style>
+      <ha-card>
+        <h2>Manuella kurvinställningar</h2>
+        ${controlsHtml}
+        ${controls.length
+          ? "<p>Skrivningen bekräftas genom återläsning från värmepumpen.</p>" : ""}
+      </ha-card>`;
+    this.bindControls();
+  }
+
+  bindControls() {
+    for (const form of this.shadowRoot.querySelectorAll("form.curve-control")) {
+      const entityId = form.dataset.entityId;
+      const input = form.querySelector("input");
+      const button = form.querySelector("button");
+      const output = form.querySelector("output");
+      input.addEventListener("input", () => {
+        this._pendingControlValues[entityId] = input.value;
+      });
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        this._writeMessages[entityId] = "Skickar och verifierar…";
+        output.textContent = this._writeMessages[entityId];
+        try {
+          await this.writeCurveControl(entityId, Number(input.value));
+          this._writeMessages[entityId] = "Sparat och verifierat.";
+        } catch (error) {
+          this._writeMessages[entityId] = `Sparandet misslyckades: ${error.message}`;
+        } finally {
+          delete this._pendingControlValues[entityId];
+          button.disabled = false;
+          output.textContent = this._writeMessages[entityId];
+          this.hass = this._hass;
+        }
+      });
+    }
+  }
+
+  getCardSize() { return 2; }
+}
+
+customElements.define("varmekurva-controls-card", VarmekurvaControlsCard);
+
+if (typeof window !== "undefined") {
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "varmekurva-controls-card",
+    name: "Scandinavia 9000 manuella kurvreglage",
+    description: "Separat kort för manuell, verifierad inställning av värmekurvan.",
+  });
+}

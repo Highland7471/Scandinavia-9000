@@ -21,6 +21,7 @@ from .coordinator import CurveCoordinator
 
 PLATFORMS = ["sensor", "binary_sensor", "climate", "number"]
 CARD_URL = "/heat_pump_curve_optimizer/varmekurva-card.js"
+CONTROLS_CARD_URL = "/heat_pump_curve_optimizer/varmekurva-controls-card.js"
 LEGACY_CARD_URL = "/local/varmekurva-card.js"
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,39 +41,65 @@ class VarmekurvaCardView(HomeAssistantView):
         )
 
 
+class VarmekurvaControlsCardView(HomeAssistantView):
+    """Serve the separate manual controls card bundled with the integration."""
+
+    url = CONTROLS_CARD_URL
+    name = "heat_pump_curve_optimizer:varmekurva_controls_card"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.FileResponse:
+        """Serve the current controls card and require browsers to revalidate it."""
+        return web.FileResponse(
+            Path(__file__).parent / "varmekurva-controls-card.js",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the bundled card once per Home Assistant process."""
+    """Register the bundled dashboard cards once per Home Assistant process."""
     hass.data.setdefault(DOMAIN, {})["_yaml_modbus_endpoints"] = {
         (hub.get("host", "").lower(), hub.get("port", 502))
         for hub in config.get("modbus", [])
         if hub.get("type") == "tcp"
     }
     hass.http.register_view(VarmekurvaCardView())
+    hass.http.register_view(VarmekurvaControlsCardView())
     lovelace = hass.data[LOVELACE_DATA]
     resources = lovelace.resources
     if lovelace.resource_mode != MODE_STORAGE or not isinstance(
         resources, ResourceStorageCollection
     ):
-        _LOGGER.warning("Register the card resource %s in Lovelace YAML", CARD_URL)
+        _LOGGER.warning(
+            "Register the card resources %s and %s in Lovelace YAML",
+            CARD_URL, CONTROLS_CARD_URL,
+        )
         return True
 
     await resources.async_get_info()
-    items = resources.async_items()
 
     def matches(item: dict, path: str) -> bool:
         url = urlsplit(item["url"])
         return not url.scheme and not url.netloc and url.path == path
 
-    old = [item for item in items if matches(item, LEGACY_CARD_URL)]
-    current = [item for item in items if matches(item, CARD_URL)]
-    if len(old) > 1 or len(current) > 1 or (old and current):
-        _LOGGER.warning("Multiple heat pump card resources found; update them manually")
-    elif old:
-        await resources.async_update_item(
-            old[0]["id"], {"url": CARD_URL, "res_type": "module"}
+    for path, legacy_path in (
+        (CARD_URL, LEGACY_CARD_URL),
+        (CONTROLS_CARD_URL, None),
+    ):
+        items = resources.async_items()
+        current = [item for item in items if matches(item, path)]
+        old = (
+            [item for item in items if matches(item, legacy_path)]
+            if legacy_path else []
         )
-    elif not current:
-        await resources.async_create_item({"url": CARD_URL, "res_type": "module"})
+        if len(old) > 1 or len(current) > 1 or (old and current):
+            _LOGGER.warning("Multiple heat pump card resources found; update them manually")
+        elif old:
+            await resources.async_update_item(
+                old[0]["id"], {"url": path, "res_type": "module"}
+            )
+        elif not current:
+            await resources.async_create_item({"url": path, "res_type": "module"})
     return True
 
 

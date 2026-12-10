@@ -16,10 +16,11 @@ Copy `custom_components/heat_pump_curve_optimizer` to Home Assistant's
 Then add **Scandinavia 9000** under Settings > Devices & services.
 Alternatively, add this repository as a custom HACS integration.
 
-The dashboard card is bundled with the integration and updates with it. In
-storage mode, the integration registers the card resource automatically and
+The dashboard cards are bundled with the integration and update with it. In
+storage mode, the integration registers both card resources automatically and
 replaces an existing `/local/varmekurva-card.js` resource. With YAML resources,
-register `/heat_pump_curve_optimizer/varmekurva-card.js` as a JavaScript module.
+register `/heat_pump_curve_optimizer/varmekurva-card.js` and
+`/heat_pump_curve_optimizer/varmekurva-controls-card.js` as JavaScript modules.
 Reload the browser after installation or an update.
 
 Select one or more room thermostats, an outdoor temperature sensor, an actual
@@ -93,14 +94,19 @@ same setpoint, just as in the YAML; no room measurement or automatic HVAC
 switching is implied. Detailed alarm decoding and other pump controls are
 outside this first step.
 
-When direct Modbus is enabled, the curve card also shows manual controls for
-curve slope (register 805, 30–50 in steps of 1) and room level / parallel shift
-(register 801, 15–25 °C in steps of 0.1). These are guardrails selected for
-this integration, not manufacturer-confirmed hardware limits; the slope range
-reflects the manual's reference values. Each setting is written only after
-pressing **Save**, using function 16, and is read back before success is
-reported. A missing current reading blocks a write; an unverified write is
-reported as a failure. No automatic curve adjustment is performed.
+When direct Modbus is enabled, add a separate `custom:varmekurva-controls-card`
+to any dashboard view to show manual controls for curve slope (register 805,
+30–50 in steps of 1) and room level / parallel shift (register 801, 15–25 °C
+in steps of 0.1). These are guardrails selected for this integration, not
+manufacturer-confirmed hardware limits; the slope range reflects the manual's
+reference values. Each setting is written only after pressing **Save**, using
+function 16, and is read back before success is reported. A missing current
+reading blocks a write; an unverified write is reported as a failure. No
+automatic curve adjustment is performed.
+
+```yaml
+type: custom:varmekurva-controls-card
+```
 
 Before enabling direct mode, back up the YAML, remove **only the pump's hub**
 (`Varmepump`, including its climate, sensors and binary sensors), check the
