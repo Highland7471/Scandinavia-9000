@@ -16,13 +16,13 @@ from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
 
 from .const import MODBUS_DEVICE, MODBUS_HOST, MODBUS_PORT
-from .modbus_registers import REGISTERS
+from .modbus_registers import CURVE_CONTROL_LIMITS, REGISTERS, SENSORS
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | None]]):
-    """Poll only configured registers; never write recommendations."""
+    """Poll registers and verify explicit writes to the approved settings."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         settings = {**entry.data, **entry.options}
@@ -88,37 +88,98 @@ class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | Non
 
     async def async_set_radiator_stop(self, temperature: float) -> None:
         """Write only the existing radiator-stop setpoint (FC16, address 603)."""
+        register = next(item for item in SENSORS if item.name == "VP_radiator_stopp")
+        await self._async_write_register(
+            register.name, temperature, min_value=10, max_value=25, step=1,
+        )
+
+    async def async_set_curve_setting(self, name: str, value: float) -> None:
+        """Write an explicitly selected curve setting within its configured guardrails."""
+        limits = CURVE_CONTROL_LIMITS.get(name)
+        if limits is None:
+            raise HomeAssistantError(f"{name} is not an allowed curve setting")
+        register = next(item for item in SENSORS if item.name == name)
+        await self._async_write_register(
+            name, value, min_value=limits[0], max_value=limits[1], step=limits[2],
+        )
+
+    async def _async_write_register(
+        self,
+        name: str,
+        value: float,
+        *,
+        min_value: float,
+        max_value: float,
+        step: float,
+    ) -> None:
+        """Write one holding register and require a matching readback."""
+        register = next(item for item in SENSORS if item.name == name)
         if (
-            isinstance(temperature, bool)
-            or not isinstance(temperature, (int, float))
-            or not math.isfinite(temperature)
-            or not 10 <= temperature <= 25
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not min_value <= value <= max_value
+            or not math.isclose(
+                (value - min_value) / step,
+                round((value - min_value) / step),
+                rel_tol=0,
+                abs_tol=1e-8,
+            )
         ):
-            raise HomeAssistantError("Radiator stop must be between 10 and 25 °C")
+            raise HomeAssistantError(
+                f"{name} must be between {min_value:g} and {max_value:g} "
+                f"in steps of {step:g}"
+            )
+
+        if register.kind != "holding":
+            raise HomeAssistantError(f"{name} is not a writable holding register")
+
         async with self._lock:
+            if self.data is None or self.data.get(name) is None:
+                raise HomeAssistantError(
+                    f"{name} has no confirmed current reading; write was not attempted"
+                )
             try:
                 await self._connect()
-                raw = round(temperature * 10)
+                raw = round(value / register.scale)
                 result = await self.client.write_registers(
-                    603, [raw], device_id=self.device_address,
+                    register.address, [raw], device_id=self.device_address,
                 )
                 if result.isError():
-                    raise HomeAssistantError(f"Modbus radiator-stop write rejected: {result}")
+                    raise HomeAssistantError(
+                        f"Heat pump rejected the {name} write: {result}"
+                    )
                 await asyncio.sleep(0.005)
                 result = await self.client.read_holding_registers(
-                    603, count=1, device_id=self.device_address,
+                    register.address, count=register.count,
+                    device_id=self.device_address,
                 )
-                if result.isError() or result.registers != [raw]:
-                    raise HomeAssistantError("Modbus radiator-stop readback did not match")
+                if result.isError():
+                    values = dict(self.data)
+                    values[name] = None
+                    self._last_reads.pop(name, None)
+                    self.async_set_updated_data(values)
+                    raise HomeAssistantError(
+                        f"{name} write was acknowledged, but the heat pump did not "
+                        "confirm the new value. Check the current value before retrying."
+                    )
+                actual = register.decode(result.registers)
                 values = dict(self.data or {})
-                values["VP_radiator_stopp"] = round(raw * 0.1, 1)
-                self._last_reads["VP_radiator_stopp"] = monotonic()
+                values[name] = actual
+                self._last_reads[name] = monotonic()
                 self.async_set_updated_data(values)
+                if actual != round(value, register.precision):
+                    raise HomeAssistantError(
+                        f"The heat pump stored {actual} for {name}, "
+                        f"not the requested value {value:g}"
+                    )
             except (ModbusException, OSError, TimeoutError, UpdateFailed) as err:
                 self.close()
-                error = HomeAssistantError(f"Modbus radiator-stop write failed: {err}")
-                self.async_set_update_error(error)
-                raise error from err
-            except HomeAssistantError as err:
-                self.async_set_update_error(err)
-                raise
+                values = dict(self.data or {})
+                values[name] = None
+                self._last_reads.pop(name, None)
+                self.async_set_updated_data(values)
+                raise HomeAssistantError(
+                    f"The {name} write could not be confirmed; it may have reached "
+                    "the heat pump. Check its current value before retrying."
+                ) from err

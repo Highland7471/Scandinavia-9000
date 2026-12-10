@@ -191,7 +191,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         pump.async_config_entry_first_refresh.assert_awaited_once()
         self.assertIs(curve.modbus, pump)
         self.hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(
-            entry, ["sensor", "binary_sensor", "climate"]
+            entry, ["sensor", "binary_sensor", "climate", "number"]
         )
         callbacks = [call.args[0] for call in entry.async_on_unload.call_args_list]
         self.assertIn(pump.close, callbacks)

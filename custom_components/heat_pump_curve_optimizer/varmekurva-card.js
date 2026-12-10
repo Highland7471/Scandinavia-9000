@@ -11,6 +11,13 @@ class VarmekurvaCard extends HTMLElement {
 
   set hass(hass) {
     if (!this.config) return;
+    this._hass = hass;
+    this._writeMessages ??= {};
+    this._pendingControlValues ??= {};
+    this._controlIds = {
+      slope: this.config.lutning_control || "number.vp_vs1_kurva_lutning",
+      level: this.config.niva_control || "number.vp_vs1_kurva_rum_niva",
+    };
     const read = (key, attribute) => {
       const entity = hass.states[this.config[key]];
       const state = attribute ? entity?.attributes?.[attribute] : entity?.state;
@@ -39,13 +46,47 @@ class VarmekurvaCard extends HTMLElement {
       : null;
     const rooms = status?.attributes?.rooms || {};
     const roomCount = Object.keys(rooms).length;
-    const values = [slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, roomCount, historyWindow, JSON.stringify(rooms)];
+    const controls = [
+      { entityId: this._controlIds.slope, label: "Kurvlutning vid 0 °C" },
+      { entityId: this._controlIds.level, label: "Rumsnivå / parallellförskjutning" },
+    ].filter((control) => hass.states[control.entityId]);
+    const values = [
+      slope, level, outdoor, tank, target, stop, recommended, priorityThermostat,
+      roomCount, historyWindow, JSON.stringify(rooms),
+      ...controls.map(({ entityId }) => hass.states[entityId]?.state),
+      JSON.stringify(this._writeMessages),
+    ];
     if (this.lastValues && values.every((value, i) => value === this.lastValues[i])) return;
     this.lastValues = values;
-    this.render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom, historyWindow });
+    this.render({
+      slope, level, outdoor, tank, target, stop, recommended,
+      priorityThermostat, rooms, hass, priorityRoom, historyWindow, controls,
+    });
   }
 
-  render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom, historyWindow }) {
+  async writeCurveControl(entityId, value) {
+    const allowed = Object.values(this._controlIds || {});
+    if (!allowed.includes(entityId)) throw new Error("Okänt kurvreglage.");
+    const entity = this._hass?.states?.[entityId];
+    if (!entity || ["unknown", "unavailable"].includes(entity.state)) {
+      throw new Error("Aktuellt registervärde är inte tillgängligt.");
+    }
+    const min = Number(entity.attributes?.min);
+    const max = Number(entity.attributes?.max);
+    const step = Number(entity.attributes?.step);
+    if (!Number.isFinite(value) || !Number.isFinite(min) ||
+        !Number.isFinite(max) || !Number.isFinite(step) || step <= 0 ||
+        value < min || value > max ||
+        Math.abs((value - min) / step - Math.round((value - min) / step)) > 1e-8) {
+      throw new Error(`Ange ett värde mellan ${min} och ${max} i steg om ${step}.`);
+    }
+    await this._hass.callService("number", "set_value", {
+      entity_id: entityId,
+      value,
+    });
+  }
+
+  render({ slope, level, outdoor, tank, target, stop, recommended, priorityThermostat, rooms, hass, priorityRoom, historyWindow, controls }) {
     const format = (value) => value === null ? "saknas" : `${value.toFixed(1).replace(".", ",")} °C`;
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
@@ -82,8 +123,16 @@ class VarmekurvaCard extends HTMLElement {
           .thermostat-row { display: flex; align-items: center; padding: 4px 0; }
           .thermostat-name { flex: 1; }
           .thermostat-percent { margin-left: 0.5em; white-space: nowrap; }
+          .curve-controls { border-top: 1px solid var(--divider-color, #ccc); margin-top: 12px; padding-top: 8px; }
+          .curve-controls h3 { font-size: 16px; font-weight: 500; margin: 0 0 8px; }
+          .curve-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+          .curve-control label { flex: 1 1 180px; }
+          .curve-control input { box-sizing: border-box; max-width: 120px; padding: 8px; }
+          .curve-control button { padding: 8px 12px; }
+          .curve-control output { flex-basis: 100%; color: var(--secondary-text-color); font-size: 12px; }
         </style>
         <ha-card><h2>Värmekurva</h2>${content}</ha-card>`;
+      this.bindCurveControls();
     };
     if (slope === null || level === null) {
       card("<p>Kurvan kan inte visas: lutning eller rumsnivå saknas.</p>");
@@ -134,6 +183,29 @@ class VarmekurvaCard extends HTMLElement {
     ).join(" ");
     const currentCurvePath = makeCurvePath(slope);
     const recommendedCurvePath = recommended === null ? "" : makeCurvePath(recommended);
+
+    const controlsHtml = controls.length
+      ? `<section class="curve-controls" aria-label="Manuella kurvinställningar">
+          <h3>Justera kurvan manuellt</h3>
+          ${controls.map(({ entityId, label }) => {
+            const entity = hass.states[entityId];
+            const attrs = entity?.attributes || {};
+            const unavailable = !entity ||
+              ["unknown", "unavailable"].includes(entity.state);
+            const inputValue = this._pendingControlValues[entityId] ?? entity.state;
+            return `<form class="curve-control" data-entity-id="${escapeHtml(entityId)}">
+              <label>${escapeHtml(label)}</label>
+              <input type="number" aria-label="${escapeHtml(label)}"
+                min="${escapeHtml(attrs.min)}" max="${escapeHtml(attrs.max)}"
+                step="${escapeHtml(attrs.step)}" value="${escapeHtml(inputValue)}"
+                ${unavailable ? "disabled" : ""}>
+              <button type="submit" ${unavailable ? "disabled" : ""}>Spara</button>
+              <output aria-live="polite">${escapeHtml(this._writeMessages[entityId] || "")}</output>
+            </form>`;
+          }).join("")}
+          <p>Ändringen skickas till värmepumpen och bekräftas genom återläsning.</p>
+        </section>`
+      : "";
     
     let thermostatListHtml = "";
     if (this.config.status && Object.keys(rooms).length > 0) {
@@ -179,10 +251,42 @@ class VarmekurvaCard extends HTMLElement {
       ${outdoor !== null && (outdoor < minX || outdoor > maxX)
         ? "<p>Aktuell utetemperatur ligger utanför diagrammets område.</p>" : ""}
       ${thermostatListHtml}
+      ${controlsHtml}
     `);
   }
 
-  getCardSize() { return 5; }
+  bindCurveControls() {
+    for (const form of this.shadowRoot.querySelectorAll("form.curve-control")) {
+      const entityId = form.dataset.entityId;
+      const input = form.querySelector("input");
+      const button = form.querySelector("button");
+      const output = form.querySelector("output");
+      input.addEventListener("input", () => {
+        this._pendingControlValues[entityId] = input.value;
+      });
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const value = Number(input.value);
+        button.disabled = true;
+        this._writeMessages[entityId] = "Skickar och verifierar…";
+        output.textContent = this._writeMessages[entityId];
+        try {
+          await this.writeCurveControl(entityId, value);
+          this._writeMessages[entityId] = "Sparat och verifierat.";
+        } catch (error) {
+          this._writeMessages[entityId] = `Sparandet misslyckades: ${error.message}`;
+        } finally {
+          delete this._pendingControlValues[entityId];
+          button.disabled = false;
+          output.textContent = this._writeMessages[entityId];
+          this.lastValues = null;
+          this.hass = this._hass;
+        }
+      });
+    }
+  }
+
+  getCardSize() { return 7; }
 }
 
 customElements.define("varmekurva-card", VarmekurvaCard);

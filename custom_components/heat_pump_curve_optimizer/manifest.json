@@ -8,6 +8,6 @@
   "documentation": "https://github.com/Highland7471/Scandinavia-9000-kurva",
   "iot_class": "local_polling",
   "requirements": ["pymodbus==3.13.1"],
-  "version": "2026.12.3",
+  "version": "2026.12.4",
   "issue_tracker": "https://github.com/Highland7471/Scandinavia-9000-kurva/issues"
 }

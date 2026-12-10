@@ -102,8 +102,23 @@ otillgänglig och loggas; ett kommunikationsavbrott gör pumpentiteterna otillg�
 Radiatorstopp visar samma börvärde som både aktuell temperatur och måltemperatur,
 precis som tidigare. En **manuell** temperaturändring mellan 10 och 25 °C skriver
 till holding-register **603** med funktion **16** och verifierar svaret genom
-återläsning. Inga andra register skrivs. Kurvrekommendationerna ändrar aldrig
-värmepumpen automatiskt. Detaljerade larm och ytterligare styrning kommer i senare steg.
+återläsning. Den här radiatorstoppfunktionen skriver inga andra register.
+Kurvrekommendationerna ändrar aldrig värmepumpen automatiskt. Detaljerade larm
+och ytterligare styrning kommer i senare steg.
+
+När direkt Modbus är aktiverat visas även två manuella reglage i värmekurvekortet:
+
+- **Kurvlutning** (register **805**): 30–50, steg om 1. Intervallet följer
+  manualens riktvärden, men är inte en tillverkarverifierad hårdvarugräns.
+- **Rumsnivå / parallellförskjutning** (register **801**): 15–25 °C, steg om
+  0,1 °C. Detta är integrationens valda skyddsintervall.
+
+Ange värdet och tryck **Spara** för att skriva det. Skrivningen använder
+Modbus-funktion 16 och måste bekräftas med en återläsning innan kortet visar
+att ändringen sparats. Om registret saknar ett aktuellt, bekräftat värde stoppas
+skrivningen; ett uteblivet eller avvikande återläsvärde visas som fel. Varken
+kurvan eller knäckpunkterna justeras automatiskt; knäckpunkterna är inte
+skrivbara via dessa reglage.
 
 ### Återgång
 

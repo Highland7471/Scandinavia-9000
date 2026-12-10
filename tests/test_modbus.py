@@ -88,6 +88,9 @@ def load_platforms(registers, transport):
     class Features(IntFlag):
         TARGET_TEMPERATURE = 1
 
+    class NumberMode(StrEnum):
+        BOX = "box"
+
     update = ModuleType("homeassistant.helpers.update_coordinator")
     update.CoordinatorEntity = CoordinatorEntity
     entity = ModuleType("homeassistant.helpers.entity")
@@ -104,6 +107,9 @@ def load_platforms(registers, transport):
     climate.ClimateEntity = type("ClimateEntity", (Entity,), {})
     climate.ClimateEntityFeature = Features
     climate.HVACMode = SimpleNamespace(AUTO="auto")
+    number = ModuleType("homeassistant.components.number")
+    number.NumberEntity = type("NumberEntity", (Entity,), {})
+    number.NumberMode = NumberMode
     const = ModuleType("homeassistant.const")
     const.ATTR_TEMPERATURE = "temperature"
     const.UnitOfTemperature = SimpleNamespace(CELSIUS="°C")
@@ -124,6 +130,7 @@ def load_platforms(registers, transport):
         "homeassistant.components.sensor": sensor,
         "homeassistant.components.binary_sensor": binary,
         "homeassistant.components.climate": climate,
+        "homeassistant.components.number": number,
         "homeassistant.const": const,
         "homeassistant.config_entries": entries,
         "homeassistant.core": core,
@@ -135,7 +142,7 @@ def load_platforms(registers, transport):
     }
     with patch.dict(sys.modules, modules):
         return tuple(importlib.import_module(f"{PACKAGE}.{name}") for name in (
-            "sensor", "binary_sensor", "climate",
+            "sensor", "binary_sensor", "climate", "number",
         ))
 
 
@@ -147,6 +154,9 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.reject_write = False
         self.wrong_readback = False
         self.radiator_stop = 200
+        self.curve_values = {805: 42, 801: 200}
+        self.written_addresses = set()
+        self.failed_readback_address = None
         self.writers = set()
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
         port = self.server.sockets[0].getsockname()[1]
@@ -181,16 +191,27 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
                 function = pdu[0]
                 address, count = struct.unpack(">HH", pdu[1:5])
                 self.requests.append((function, address, count, device))
-                if address == self.failed_address or (function == 16 and self.reject_write):
+                if (
+                    address == self.failed_address
+                    or (address == self.failed_readback_address and address in self.written_addresses)
+                    or (function == 16 and self.reject_write)
+                ):
                     reply = bytes([function | 0x80, 2])
                 elif function == 16:
-                    self.radiator_stop = struct.unpack(">H", pdu[6:8])[0]
+                    raw = struct.unpack(">H", pdu[6:8])[0]
+                    if address == 603:
+                        self.radiator_stop = raw
+                    else:
+                        self.curve_values[address] = raw
+                    self.written_addresses.add(address)
                     reply = pdu[:5]
                 elif function == 1:
                     reply = bytes([1, 1, int(address == 31)])
                 else:
                     if address == 603:
                         words = [self.radiator_stop + int(self.wrong_readback)]
+                    elif address in self.curve_values:
+                        words = [self.curve_values[address]]
                     elif address == 9:
                         words = [65511]  # Signed -2.5 degrees.
                     elif count == 2:
@@ -249,8 +270,8 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.radiator_stop, 210)
         self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 21)
         self.requests.clear()
-        await self.coordinator.async_set_radiator_stop(16.9)
-        self.assertEqual(self.radiator_stop, 169)
+        await self.coordinator.async_set_radiator_stop(17)
+        self.assertEqual(self.radiator_stop, 170)
         self.requests.clear()
         for value in (9, 26, float("nan"), float("inf"), True, None, "twenty"):
             with self.subTest(value=value), self.assertRaises(HomeAssistantError):
@@ -264,10 +285,10 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
             await self.coordinator.async_set_radiator_stop(21)
         self.reject_write = False
         self.wrong_readback = True
-        with self.assertRaisesRegex(HomeAssistantError, "did not match"):
+        with self.assertRaisesRegex(HomeAssistantError, "stored 22.1"):
             await self.coordinator.async_set_radiator_stop(22)
-        self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 20)
-        self.assertFalse(self.coordinator.last_update_success)
+        self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 22.1)
+        self.assertTrue(self.coordinator.last_update_success)
 
     async def test_concurrent_writes_are_serialized_with_their_readbacks(self):
         self.coordinator.data = await self.coordinator._async_update_data()
@@ -278,6 +299,48 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual([request[0] for request in self.requests], [16, 3, 16, 3])
         self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 22)
+
+    async def test_curve_controls_write_only_approved_registers_and_verify(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.requests.clear()
+        await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_LUTNING", 43)
+        self.assertEqual(self.requests, [(16, 805, 1, 127), (3, 805, 1, 127)])
+        self.assertEqual(self.coordinator.data["VP_VS1_KURVA_LUTNING"], 43)
+        self.requests.clear()
+        await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_RUM_NIVA", 20.1)
+        self.assertEqual(self.requests, [(16, 801, 1, 127), (3, 801, 1, 127)])
+        self.assertEqual(self.coordinator.data["VP_VS1_KURVA_RUM_NIVA"], 20.1)
+        self.assertEqual(self.curve_values, {805: 43, 801: 201})
+
+    async def test_curve_limits_current_reading_and_whitelist_block_writes(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.requests.clear()
+        for name, value in (
+            ("VP_VS1_KURVA_LUTNING", 29),
+            ("VP_VS1_KURVA_LUTNING", 50.1),
+            ("VP_VS1_KURVA_LUTNING", 30.5),
+            ("VP_VS1_KURVA_RUM_NIVA", 14.9),
+            ("VP_VS1_KURVA_RUM_NIVA", 25.1),
+            ("VP_VS1_KURVA_RUM_NIVA", 20.05),
+            ("VP_VS1_KURVA_M30", 1),
+            ("VP_VS1_KURVA_LUTNING", float("nan")),
+        ):
+            with self.subTest(name=name, value=value), self.assertRaises(HomeAssistantError):
+                await self.coordinator.async_set_curve_setting(name, value)
+        self.coordinator.data["VP_VS1_KURVA_LUTNING"] = None
+        with self.assertRaisesRegex(HomeAssistantError, "no confirmed current reading"):
+            await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_LUTNING", 43)
+        self.assertEqual(self.requests, [])
+
+    async def test_curve_readback_failure_marks_only_control_unavailable(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.failed_readback_address = 805
+        self.requests.clear()
+        with self.assertRaisesRegex(HomeAssistantError, "Check the current value"):
+            await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_LUTNING", 43)
+        self.assertEqual(self.requests, [(16, 805, 1, 127), (3, 805, 1, 127)])
+        self.assertIsNone(self.coordinator.data["VP_VS1_KURVA_LUTNING"])
+        self.assertEqual(self.coordinator.data["VP_VS1_KURVA_RUM_NIVA"], 20.0)
 
     async def test_disconnect_reports_failure_and_reconnect_rereads_everything(self):
         self.coordinator.data = await self.coordinator._async_update_data()
@@ -290,7 +353,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.requests), len(self.registers.REGISTERS))
 
     async def test_platform_outputs_availability_and_manual_climate_action(self):
-        sensor, binary, climate = load_platforms(self.registers, self.transport)
+        sensor, binary, climate, number = load_platforms(self.registers, self.transport)
         self.coordinator.data = await self.coordinator._async_update_data()
         entry = SimpleNamespace(entry_id="pump")
         hass = SimpleNamespace(data={"heat_pump_curve_optimizer": {
@@ -300,18 +363,30 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         await sensor.async_setup_entry(hass, entry, entities.extend)
         await binary.async_setup_entry(hass, entry, entities.extend)
         await climate.async_setup_entry(hass, entry, entities.extend)
+        await number.async_setup_entry(hass, entry, entities.extend)
         pump_entities = entities[2:]  # The first two are the existing recommendation sensors.
-        self.assertEqual(len(pump_entities), 36)
-        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 36)
+        self.assertEqual(len(pump_entities), 38)
+        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 38)
         outdoor = next(entity for entity in pump_entities if entity.entity_id == "sensor.vp_utetemperatur")
         self.assertTrue(outdoor.available)
         self.assertEqual(outdoor.native_value, 0)
         self.coordinator.data["VP_UTETEMPERATUR"] = None
         self.assertFalse(outdoor.available)
-        control = pump_entities[-1]
+        control = next(
+            entity for entity in pump_entities
+            if entity.entity_id == "climate.vp_radiator_stopp_clim"
+        )
         self.assertEqual(control.native_current_temperature, 20)
         await control.async_set_temperature(temperature=21)
         self.assertEqual(control.native_target_temperature, 21)
+        curve_control = next(
+            entity for entity in pump_entities
+            if entity.entity_id == "number.vp_vs1_kurva_lutning"
+        )
+        self.assertEqual(curve_control.native_value, 42)
+        self.assertEqual(curve_control._attr_native_min_value, 30)
+        await curve_control.async_set_native_value(43)
+        self.assertEqual(curve_control.native_value, 43)
         self.coordinator.last_update_success = False
         self.assertFalse(control.available)
         hass.data["heat_pump_curve_optimizer"][entry.entry_id].modbus = None
@@ -319,6 +394,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         await sensor.async_setup_entry(hass, entry, entities.extend)
         await binary.async_setup_entry(hass, entry, entities.extend)
         await climate.async_setup_entry(hass, entry, entities.extend)
+        await number.async_setup_entry(hass, entry, entities.extend)
         self.assertEqual(len(entities), 2)
 
 

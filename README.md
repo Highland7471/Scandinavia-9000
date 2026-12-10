@@ -86,12 +86,21 @@ retained. Reads run every 60 seconds, except `binary_sensor.vp_cp` (15 seconds,
 the YAML default). The connection keeps the existing 5-second startup delay,
 5-millisecond inter-message wait and 10-second timeout.
 
-Curve recommendations remain read-only. Only a manual temperature action on
-the radiator-stop climate entity writes to the pump: 10–25 °C, register 603,
-function 16, followed by readback. Its current and target temperatures both
-represent the same setpoint, just as in the YAML; no room measurement or
-automatic HVAC switching is implied. Detailed alarm decoding and other pump
-controls are outside this first step.
+Curve recommendations remain read-only. A manual temperature action on the
+radiator-stop climate entity writes 10–25 °C to register 603 using function 16,
+followed by readback. Its current and target temperatures both represent the
+same setpoint, just as in the YAML; no room measurement or automatic HVAC
+switching is implied. Detailed alarm decoding and other pump controls are
+outside this first step.
+
+When direct Modbus is enabled, the curve card also shows manual controls for
+curve slope (register 805, 30–50 in steps of 1) and room level / parallel shift
+(register 801, 15–25 °C in steps of 0.1). These are guardrails selected for
+this integration, not manufacturer-confirmed hardware limits; the slope range
+reflects the manual's reference values. Each setting is written only after
+pressing **Save**, using function 16, and is read back before success is
+reported. A missing current reading blocks a write; an unverified write is
+reported as a failure. No automatic curve adjustment is performed.
 
 Before enabling direct mode, back up the YAML, remove **only the pump's hub**
 (`Varmepump`, including its climate, sensors and binary sensors), check the

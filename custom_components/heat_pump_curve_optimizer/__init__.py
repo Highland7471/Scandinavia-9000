@@ -19,7 +19,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, MODBUS_ENABLED, MODBUS_HOST, MODBUS_PORT
 from .coordinator import CurveCoordinator
 
-PLATFORMS = ["sensor", "binary_sensor", "climate"]
+PLATFORMS = ["sensor", "binary_sensor", "climate", "number"]
 CARD_URL = "/heat_pump_curve_optimizer/varmekurva-card.js"
 LEGACY_CARD_URL = "/local/varmekurva-card.js"
 _LOGGER = logging.getLogger(__name__)
