@@ -132,3 +132,6 @@ Stäng av direkt Modbus, återställ den säkerhetskopierade **Varmepump**-anslu
 i YAML, kontrollera konfigurationen och starta om. Nya registerposter kan reservera
 de tidigare ID:na; lös vid behov namnkonflikter via Home Assistants
 entitetsregister och kontrollera alla referenser igen. Ändra aldrig `.storage` direkt.
+
+Manualen för CCVPRO 2 och SCA9007–9014 finns under
+[tekniska referenser](docs/reference-materials.md).

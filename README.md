@@ -129,3 +129,6 @@ increments with each published change; for example, `2026.12.1`, then
 
 For Swedish configuration instructions see
 [CONFIGURATION_INSTRUCTIONS.md](CONFIGURATION_INSTRUCTIONS.md).
+
+For the CCVPRO 2 reference manual, see
+[Technical reference material](docs/reference-materials.md).
