@@ -95,7 +95,9 @@ same setpoint, just as in the YAML; no room measurement or automatic HVAC
 switching is implied.
 
 The separate `custom:scandinavia-alarm-card` shows summary alarms A–E and
-active or unknown individual alarms from the CCVPRO 2 Modbus list. Direct
+active or unknown individual alarms from the CCVPRO 2 Modbus list. Summary
+alarms use Home Assistant's state-coloured glance indicators; an unknown summary
+status is also reported explicitly. Direct
 Modbus reads the retained 109 individual alarms in four blocks every 60
 seconds; failed reads are unknown, not inactive. Alarms for district heating,
 solar, cooling and the brine/cold side are excluded for all users. The blocks

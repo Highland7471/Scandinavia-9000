@@ -1,7 +1,7 @@
 ﻿{
     "domain":  "heat_pump_curve_optimizer",
     "config_flow":  true,
-    "version":  "2026.12.7",
+    "version":  "2026.12.8",
     "issue_tracker":  "https://github.com/Highland7471/Scandinavia-9000-kurva/issues",
     "name":  "Scandinavia 9000",
     "documentation":  "https://github.com/Highland7471/Scandinavia-9000-kurva",
@@ -21,7 +21,7 @@
     "custom_components":  {
                               "heat_pump_curve_optimizer":  {
                                                                 "path":  "custom_components/heat_pump_curve_optimizer",
-                                                                "version":  "2026.12.7",
+                                                                "version":  "2026.12.8",
                                                                 "type":  "integration"
                                                             }
                           },

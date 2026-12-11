@@ -110,7 +110,8 @@ Kurvrekommendationerna ändrar aldrig värmepumpen automatiskt.
 ### Separat larmkort
 
 Lägg till `custom:scandinavia-alarm-card` på valfri dashboard. Kortet visar
-summalarm A–E samt aktiva eller okända enskilda larm:
+summalarm A–E som färgade indikeringar samt aktiva eller okända enskilda larm.
+Om ett summalarms status är okänd visas även en varning:
 
 ```yaml
 type: custom:scandinavia-alarm-card
