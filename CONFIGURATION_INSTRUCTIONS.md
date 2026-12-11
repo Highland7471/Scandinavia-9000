@@ -6,11 +6,12 @@ bevarar den manuella inställningen av radiatorstopp. Den fungerar även med and
 använder reglersystemet CCVPRO 2 System 1, förutsatt att nödvändiga temperaturer,
 kurvvärden och termostatdata finns som entiteter i Home Assistant.
 
-Värmekurvekortet och det separata reglagekortet följer med integrationens
-uppdateringar. I lagringsläge registreras båda resurserna automatiskt och en
+Värmekurvekortet, reglagekortet och larmkortet följer med integrationens
+uppdateringar. I lagringsläge registreras resurserna automatiskt och en
 befintlig `/local/varmekurva-card.js` ersätts. Om resurserna hanteras i YAML
 registreras JavaScript-modulerna `/heat_pump_curve_optimizer/varmekurva-card.js`
-och `/heat_pump_curve_optimizer/varmekurva-controls-card.js` där i stället.
+`/heat_pump_curve_optimizer/varmekurva-controls-card.js` och
+`/heat_pump_curve_optimizer/alarm-card.js` där i stället.
 Ladda om webbläsaren efter installation eller uppdatering.
 
 1. Öppna **Inställningar → Enheter och tjänster** i Home Assistant.
@@ -104,8 +105,22 @@ Radiatorstopp visar samma börvärde som både aktuell temperatur och måltemper
 precis som tidigare. En **manuell** temperaturändring mellan 10 och 25 °C skriver
 till holding-register **603** med funktion **16** och verifierar svaret genom
 återläsning. Den här radiatorstoppfunktionen skriver inga andra register.
-Kurvrekommendationerna ändrar aldrig värmepumpen automatiskt. Detaljerade larm
-och ytterligare styrning kommer i senare steg.
+Kurvrekommendationerna ändrar aldrig värmepumpen automatiskt.
+
+### Separat larmkort
+
+Lägg till `custom:scandinavia-alarm-card` på valfri dashboard. Kortet visar
+summalarm A–E samt aktiva eller okända enskilda larm:
+
+```yaml
+type: custom:scandinavia-alarm-card
+```
+
+Direkt Modbus läser 136 larm som diskreta ingångar i tre block var 60:e sekund.
+Misslyckade avläsningar visas som okända, inte som larmfria. Vissa larm gäller
+endast tillvalsutrustning. Kortet visar aktuellt tillstånd, inte larmhistorik,
+och kan inte kvittera eller återställa larm. De enskilda larmens avläsning är
+testad med simulator men ännu inte verifierad mot en fysisk värmepump.
 
 När direkt Modbus är aktiverat kan du lägga till ett separat kort av typen
 `custom:varmekurva-controls-card` på valfri dashboardvy. Det visar två manuella reglage:

@@ -22,6 +22,7 @@ from .coordinator import CurveCoordinator
 PLATFORMS = ["sensor", "binary_sensor", "climate", "number"]
 CARD_URL = "/heat_pump_curve_optimizer/varmekurva-card.js"
 CONTROLS_CARD_URL = "/heat_pump_curve_optimizer/varmekurva-controls-card.js"
+ALARM_CARD_URL = "/heat_pump_curve_optimizer/alarm-card.js"
 LEGACY_CARD_URL = "/local/varmekurva-card.js"
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +56,19 @@ class VarmekurvaControlsCardView(HomeAssistantView):
             headers={"Cache-Control": "no-cache"},
         )
 
+class AlarmCardView(HomeAssistantView):
+    """Serve the bundled read-only alarm card."""
+
+    url = ALARM_CARD_URL
+    name = "heat_pump_curve_optimizer:alarm_card"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.FileResponse:
+        return web.FileResponse(
+            Path(__file__).parent / "alarm-card.js",
+            headers={"Cache-Control": "no-cache"},
+        )
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the bundled dashboard cards once per Home Assistant process."""
@@ -65,14 +79,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     }
     hass.http.register_view(VarmekurvaCardView())
     hass.http.register_view(VarmekurvaControlsCardView())
+    hass.http.register_view(AlarmCardView())
     lovelace = hass.data[LOVELACE_DATA]
     resources = lovelace.resources
     if lovelace.resource_mode != MODE_STORAGE or not isinstance(
         resources, ResourceStorageCollection
     ):
         _LOGGER.warning(
-            "Register the card resources %s and %s in Lovelace YAML",
-            CARD_URL, CONTROLS_CARD_URL,
+            "Register the card resources %s, %s and %s in Lovelace YAML",
+            CARD_URL, CONTROLS_CARD_URL, ALARM_CARD_URL,
         )
         return True
 
@@ -85,6 +100,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for path, legacy_path in (
         (CARD_URL, LEGACY_CARD_URL),
         (CONTROLS_CARD_URL, None),
+        (ALARM_CARD_URL, None),
     ):
         items = resources.async_items()
         current = [item for item in items if matches(item, path)]

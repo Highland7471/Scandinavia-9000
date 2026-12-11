@@ -4,6 +4,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
+from .alarm_registers import Alarm
 from .modbus_coordinator import ModbusCoordinator
 from .modbus_registers import Register
 
@@ -11,7 +12,7 @@ from .modbus_registers import Register
 class ModbusEntity(CoordinatorEntity[ModbusCoordinator]):
     """Keep legacy entity IDs as suggestions and add stable unique IDs."""
 
-    def __init__(self, coordinator: ModbusCoordinator, register: Register) -> None:
+    def __init__(self, coordinator: ModbusCoordinator, register: Register | Alarm) -> None:
         super().__init__(coordinator)
         self.register = register
         self._attr_name = register.name
