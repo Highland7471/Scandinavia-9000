@@ -96,8 +96,10 @@ switching is implied.
 
 The separate `custom:scandinavia-alarm-card` shows summary alarms A–E and
 active or unknown individual alarms from the CCVPRO 2 Modbus list. Direct
-Modbus reads the 136 documented discrete inputs in three blocks every 60
-seconds; failed reads are unknown, not inactive. Some alarms apply only to
+Modbus reads the retained 109 individual alarms in four blocks every 60
+seconds; failed reads are unknown, not inactive. Alarms for district heating,
+solar, cooling and the brine/cold side are excluded for all users. The blocks
+can include their addresses, but those bits are discarded. Some alarms apply only to
 optional equipment. The card reports current values, not alarm history, and
 does not acknowledge or reset alarms. Alarm readings have been tested with a
 simulator, not verified against a physical heat pump.

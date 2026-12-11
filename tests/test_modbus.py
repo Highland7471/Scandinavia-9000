@@ -4,6 +4,7 @@ import asyncio
 from enum import IntFlag, StrEnum
 import importlib
 from pathlib import Path
+import re
 import struct
 import sys
 from types import ModuleType, SimpleNamespace
@@ -157,7 +158,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.curve_values = {805: 42, 801: 200}
         self.written_addresses = set()
         self.failed_readback_address = None
-        self.active_alarms = {100, 160, 295}
+        self.active_alarms = {100, 161, 205, 295}
         self.writers = set()
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
         port = self.server.sockets[0].getsockname()[1]
@@ -250,7 +251,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
     async def test_individual_poll_intervals_and_no_extra_register_ranges(self):
         with patch.object(self.transport, "monotonic", return_value=100):
             self.coordinator.data = await self.coordinator._async_update_data()
-        self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 3)
+        self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 4)
         self.requests.clear()
         with patch.object(self.transport, "monotonic", return_value=115):
             await self.coordinator._async_update_data()
@@ -258,31 +259,49 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.requests.clear()
         with patch.object(self.transport, "monotonic", return_value=160):
             await self.coordinator._async_update_data()
-        self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 3)
+        self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 4)
 
     async def test_alarm_reads_use_documented_ranges_and_preserve_unknowns(self):
         data = await self.coordinator._async_update_data()
         self.assertEqual(
             [request[:3] for request in self.requests if request[0] == 2],
-            [(2, 100, 21), (2, 159, 19), (2, 200, 96)],
+            [(2, 100, 21), (2, 159, 19), (2, 200, 64), (2, 264, 32)],
         )
         self.assertIs(data["VP_LARM_101"], True)
         self.assertIs(data["VP_LARM_102"], False)
-        self.assertIs(data["VP_LARM_161"], True)
+        self.assertIs(data["VP_LARM_162"], True)
+        self.assertIs(data["VP_LARM_206"], True)
         self.assertIs(data["VP_LARM_296"], True)
+        self.assertNotIn("VP_LARM_105", data)
+        self.assertNotIn("VP_LARM_201", data)
         self.coordinator.data = data
         self.coordinator._last_reads.clear()
         self.failed_address = 159
         with self.assertLogs(self.transport.__name__, level="ERROR"):
             data = await self.coordinator._async_update_data()
-        self.assertIsNone(data["VP_LARM_161"])
+        self.assertIsNone(data["VP_LARM_162"])
         self.assertIs(data["VP_LARM_101"], True)
         self.assertIs(data["VP_LARM_296"], True)
         self.coordinator.data = data
         self.coordinator._last_reads.clear()
         self.failed_address = None
         recovered = await self.coordinator._async_update_data()
-        self.assertIs(recovered["VP_LARM_161"], True)
+        self.assertIs(recovered["VP_LARM_162"], True)
+
+    async def test_alarm_card_catalog_matches_available_alarm_entities(self):
+        source = (ROOT / "alarm-card.js").read_text(encoding="utf-8")
+        match = re.search(r"const excluded = new Set\(\[([^]]+)\]\)", source)
+        self.assertIsNotNone(match)
+        excluded = {int(address) for address in re.findall(r"\d+", match.group(1))}
+        documented = {
+            address + 1
+            for start, count in self.transport.ALARM_READ_RANGES
+            for address in range(start, start + count)
+        }
+        self.assertEqual(
+            documented - excluded,
+            {alarm.address + 1 for alarm in self.transport.ALARMS},
+        )
 
     async def test_short_alarm_response_marks_entire_group_unknown(self):
         self.coordinator.data = await self.coordinator._async_update_data()
@@ -297,7 +316,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.coordinator.client, "read_discrete_inputs", side_effect=short_response):
             with self.assertLogs(self.transport.__name__, level="ERROR"):
                 data = await self.coordinator._async_update_data()
-        for alarm in self.transport.ALARM_GROUPS[1]:
+        for alarm in self.transport.ALARM_GROUPS[1][2]:
             self.assertIsNone(data[alarm.name])
         self.assertIs(data["VP_LARM_101"], True)
         self.assertIs(data["VP_LARM_296"], True)
@@ -399,7 +418,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
                 await self.coordinator._async_update_data()
         self.requests.clear()
         await self.coordinator._async_update_data()
-        self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 3)
+        self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 4)
 
     async def test_platform_outputs_availability_and_manual_climate_action(self):
         sensor, binary, climate, number = load_platforms(self.registers, self.transport)
@@ -414,8 +433,8 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         await climate.async_setup_entry(hass, entry, entities.extend)
         await number.async_setup_entry(hass, entry, entities.extend)
         pump_entities = entities[2:]  # The first two are the existing recommendation sensors.
-        self.assertEqual(len(pump_entities), 38 + 136)
-        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 38 + 136)
+        self.assertEqual(len(pump_entities), 38 + 109)
+        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 38 + 109)
         alarm = next(entity for entity in pump_entities if entity.entity_id == "binary_sensor.vp_larm_101")
         self.assertTrue(alarm.is_on)
         self.assertEqual(alarm._attr_extra_state_attributes["alarm_category"], "A")

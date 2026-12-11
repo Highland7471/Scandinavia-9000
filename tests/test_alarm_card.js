@@ -25,15 +25,31 @@ assert.match(card.shadowRoot.innerHTML, /Summalarm C: <strong>Okänt/);
 assert.match(card.shadowRoot.innerHTML, /Aktivt larm — Aktivt/);
 assert.match(card.shadowRoot.innerHTML, /Okänt larm — Okänt/);
 assert.doesNotMatch(card.shadowRoot.innerHTML, /Inaktivt larm/);
+card.hass = { states: {
+  "binary_sensor.vp_larm_205": { state: "unavailable", attributes: { friendly_name: "Givare ute flakt avbrott" } },
+  "binary_sensor.vp_larm_201": { state: "unavailable", attributes: { friendly_name: "Givare brine in avbrott" } },
+} };
+assert.match(card.shadowRoot.innerHTML, /Okänd kategori: Givare ute flakt avbrott — Okänt/);
+assert.doesNotMatch(card.shadowRoot.innerHTML, /Givare brine in avbrott/);
+assert.match(card.shadowRoot.innerHTML, /108 enskilda larm saknas och har okänd status/);
 card.hass = { states: {} };
-assert.match(card.shadowRoot.innerHTML, /136 enskilda larm saknas och har okänd status/);
+assert.match(card.shadowRoot.innerHTML, /109 enskilda larm saknas och har okänd status/);
 assert.doesNotMatch(card.shadowRoot.innerHTML, /Inga aktiva eller okända enskilda larm/);
-const complete = Object.fromEntries(Array.from({ length: 136 }, (_, address) => [
+const excluded = new Set([
+  105, 106, 107, 118, 161, 167, 171, 172, 173, 201, 202, 203, 204,
+  225, 226, 227, 228, 229, 230, 253, 254, 255, 256, 257, 258, 265, 266,
+]);
+const addresses = [
+  ...Array.from({ length: 21 }, (_, i) => i + 101),
+  ...Array.from({ length: 19 }, (_, i) => i + 160),
+  ...Array.from({ length: 96 }, (_, i) => i + 201),
+].filter((address) => !excluded.has(address));
+const complete = Object.fromEntries(addresses.map((address) => [
   `binary_sensor.alarm_${address}`, alarm("off", "A", address, `Larm ${address}`),
 ]));
 card.hass = { states: complete };
 assert.match(card.shadowRoot.innerHTML, /Inga aktiva eller okända enskilda larm/);
-delete complete["binary_sensor.alarm_0"];
+delete complete["binary_sensor.alarm_101"];
 card.hass = { states: complete };
 assert.match(card.shadowRoot.innerHTML, /1 enskilda larm saknas och har okänd status/);
 assert.doesNotMatch(card.shadowRoot.innerHTML, /Inga aktiva eller okända enskilda larm/);

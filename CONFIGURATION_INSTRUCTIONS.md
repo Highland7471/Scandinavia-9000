@@ -116,7 +116,11 @@ summalarm A–E samt aktiva eller okända enskilda larm:
 type: custom:scandinavia-alarm-card
 ```
 
-Direkt Modbus läser 136 larm som diskreta ingångar i tre block var 60:e sekund.
+Direkt Modbus läser 109 enskilda larm som diskreta ingångar i fyra block var
+60:e sekund. Larm för fjärrvärme, sol, kyla och köldbärare/kalla sidan är
+uteslutna för alla användare. Blocken kan innehålla dessa adresser, men bitarna
+ignoreras. Tidigare larmentiteter kan ligga kvar som otillgängliga i
+entitetsregistret; de tas inte bort automatiskt.
 Misslyckade avläsningar visas som okända, inte som larmfria. Vissa larm gäller
 endast tillvalsutrustning. Kortet visar aktuellt tillstånd, inte larmhistorik,
 och kan inte kvittera eller återställa larm. De enskilda larmens avläsning är

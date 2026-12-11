@@ -21,16 +21,12 @@ from .modbus_registers import CURVE_CONTROL_LIMITS, REGISTERS, SENSORS
 
 _LOGGER = logging.getLogger(__name__)
 
-def _alarm_groups():
-    groups = []
-    for alarm in ALARMS:
-        if not groups or alarm.address != groups[-1][-1].address + 1:
-            groups.append([])
-        groups[-1].append(alarm)
-    return groups
 
-
-ALARM_GROUPS = _alarm_groups()
+ALARM_READ_RANGES = ((100, 21), (159, 19), (200, 64), (264, 32))
+ALARM_GROUPS = tuple(
+    (start, count, tuple(alarm for alarm in ALARMS if start <= alarm.address < start + count))
+    for start, count in ALARM_READ_RANGES
+)
 
 
 class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | None]]):
@@ -91,21 +87,21 @@ class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | Non
                     else:
                         values[register.name] = register.decode(result.registers)
                     await asyncio.sleep(0.005)
-                for group in ALARM_GROUPS:
-                    key = f"alarm_group_{group[0].address}"
+                for start, count, group in ALARM_GROUPS:
+                    key = f"alarm_group_{start}"
                     if monotonic() - self._last_reads.get(key, -math.inf) < 60:
                         continue
                     result = await self.client.read_discrete_inputs(
-                        group[0].address, count=len(group), device_id=self.device_address,
+                        start, count=count, device_id=self.device_address,
                     )
                     self._last_reads[key] = monotonic()
-                    if result.isError() or len(result.bits) < len(group):
-                        _LOGGER.error("Modbus alarm read failed at address %s: %s", group[0].address, result)
+                    if result.isError() or len(result.bits) < count:
+                        _LOGGER.error("Modbus alarm read failed at address %s: %s", start, result)
                         for alarm in group:
                             values[alarm.name] = None
                     else:
-                        for alarm, bit in zip(group, result.bits):
-                            values[alarm.name] = bool(bit)
+                        for alarm in group:
+                            values[alarm.name] = bool(result.bits[alarm.address - start])
                     await asyncio.sleep(0.005)
                 if not any(value is not None for value in values.values()):
                     raise UpdateFailed("No heat pump registers could be read")
