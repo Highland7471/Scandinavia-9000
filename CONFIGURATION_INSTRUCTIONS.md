@@ -101,6 +101,15 @@ Avläsningsintervallet är cirka 60 sekunder, även för `binary_sensor.vp_cp`.
 Registerfel gör den berörda entiteten
 otillgänglig och loggas; ett kommunikationsavbrott gör pumpentiteterna otillgängliga.
 
+Lägg till `custom:scandinavia-runtime-card` för att visa drifttider, totalt
+antal kompressorstarter samt dagens starter och drifttid sedan midnatt i Home
+Assistants tidszon. Genomsnitt per start beräknas som dygnets drifttid delat
+med antalet starter; utan starter visas inget genomsnitt. Pumpens drifttidsräknare
+har en timmes upplösning, och drift över midnatt påverkar genomsnittet.
+Dygnsvärden kräver Recorder-historik med giltiga värden vid midnatt. Saknas
+historiken eller aktuella värden, eller om en räknare återställts, visas
+dygnsvärdet som otillgängligt.
+
 Radiatorstopp visar samma börvärde som både aktuell temperatur och måltemperatur,
 precis som tidigare. En **manuell** temperaturändring mellan 10 och 25 °C skriver
 till holding-register **603** med funktion **16** och verifierar svaret genom

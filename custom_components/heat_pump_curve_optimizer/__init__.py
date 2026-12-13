@@ -23,6 +23,7 @@ PLATFORMS = ["sensor", "binary_sensor", "climate", "number"]
 CARD_URL = "/heat_pump_curve_optimizer/varmekurva-card.js"
 CONTROLS_CARD_URL = "/heat_pump_curve_optimizer/varmekurva-controls-card.js"
 ALARM_CARD_URL = "/heat_pump_curve_optimizer/alarm-card.js"
+RUNTIME_CARD_URL = "/heat_pump_curve_optimizer/runtime-card.js"
 LEGACY_CARD_URL = "/local/varmekurva-card.js"
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,6 +71,20 @@ class AlarmCardView(HomeAssistantView):
         )
 
 
+class RuntimeCardView(HomeAssistantView):
+    """Serve the bundled runtime card."""
+
+    url = RUNTIME_CARD_URL
+    name = "heat_pump_curve_optimizer:runtime_card"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.FileResponse:
+        return web.FileResponse(
+            Path(__file__).parent / "runtime-card.js",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the bundled dashboard cards once per Home Assistant process."""
     hass.data.setdefault(DOMAIN, {})["_yaml_modbus_endpoints"] = {
@@ -80,14 +95,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(VarmekurvaCardView())
     hass.http.register_view(VarmekurvaControlsCardView())
     hass.http.register_view(AlarmCardView())
+    hass.http.register_view(RuntimeCardView())
     lovelace = hass.data[LOVELACE_DATA]
     resources = lovelace.resources
     if lovelace.resource_mode != MODE_STORAGE or not isinstance(
         resources, ResourceStorageCollection
     ):
         _LOGGER.warning(
-            "Register the card resources %s, %s and %s in Lovelace YAML",
-            CARD_URL, CONTROLS_CARD_URL, ALARM_CARD_URL,
+            "Register the card resources %s, %s, %s and %s in Lovelace YAML",
+            CARD_URL, CONTROLS_CARD_URL, ALARM_CARD_URL, RUNTIME_CARD_URL,
         )
         return True
 
@@ -101,6 +117,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (CARD_URL, LEGACY_CARD_URL),
         (CONTROLS_CARD_URL, None),
         (ALARM_CARD_URL, None),
+        (RUNTIME_CARD_URL, None),
     ):
         items = resources.async_items()
         current = [item for item in items if matches(item, path)]

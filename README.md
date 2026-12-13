@@ -17,11 +17,12 @@ Then add **Scandinavia 9000** under Settings > Devices & services.
 Alternatively, add this repository as a custom HACS integration.
 
 The dashboard cards are bundled with the integration and update with it. In
-storage mode, the integration registers all three card resources automatically and
+storage mode, the integration registers all four card resources automatically and
 replaces an existing `/local/varmekurva-card.js` resource. With YAML resources,
 register `/heat_pump_curve_optimizer/varmekurva-card.js`,
-`/heat_pump_curve_optimizer/varmekurva-controls-card.js`, and
-`/heat_pump_curve_optimizer/alarm-card.js` as JavaScript modules.
+`/heat_pump_curve_optimizer/varmekurva-controls-card.js`,
+`/heat_pump_curve_optimizer/alarm-card.js`, and
+`/heat_pump_curve_optimizer/runtime-card.js` as JavaScript modules.
 Reload the browser after installation or an update.
 
 Select one or more room thermostats, an outdoor temperature sensor, an actual
@@ -108,6 +109,20 @@ simulator, not verified against a physical heat pump.
 
 ```yaml
 type: custom:scandinavia-alarm-card
+```
+
+The `custom:scandinavia-runtime-card` shows the controller, compressor and
+auxiliary lifetime hours and lifetime compressor starts. It also shows starts
+and compressor runtime since midnight in Home Assistant's time zone, plus
+runtime divided by starts. It reads the existing entities and Recorder history;
+both counters need a valid recorded value at midnight. Missing history,
+unavailable current values and counter resets are reported as unavailable.
+The compressor runtime counter has one-hour resolution, so daily hours and the
+calculated minutes per start are approximate. A run crossing midnight also
+affects the calculated average, and the average is undefined with zero starts.
+
+```yaml
+type: custom:scandinavia-runtime-card
 ```
 
 When direct Modbus is enabled, add a separate `custom:varmekurva-controls-card`
