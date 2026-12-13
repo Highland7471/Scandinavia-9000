@@ -10,6 +10,8 @@ class ScandinaviaAlarmCard extends HTMLElement {
           h3 { font-size: 16px; margin: 16px 0 8px; }
           ul { margin: 0; padding-left: 20px; }
           p { color: var(--secondary-text-color); font-size: 13px; }
+          .active { color: var(--error-color, #b71c1c); }
+          .cleared { color: var(--success-color, #176b2c); }
           #summary {
             --ha-card-background: transparent;
             --ha-card-box-shadow: none;
@@ -23,7 +25,8 @@ class ScandinaviaAlarmCard extends HTMLElement {
           <p id="summary-status" role="status"></p>
           <h3>Aktiva eller okända larm</h3>
           <div id="alarms"></div>
-          <p>Enskilda larm kan gälla utrustning som inte är installerad. Kortet är skrivskyddat.</p>
+          <h3>Senast återgångna larm</h3>
+          <div id="history"></div>
         </ha-card>`;
       this._initializeSummary();
     }
@@ -65,6 +68,20 @@ class ScandinaviaAlarmCard extends HTMLElement {
       if (entity?.state === "off") return "Inaktivt";
       return "Okänt";
     };
+    const formatTime = (value) => {
+      if (!value) return "tidpunkt okänd";
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return "tidpunkt okänd";
+      return new Intl.DateTimeFormat("sv-SE", {
+        timeZone: hass.config?.time_zone,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+      }).format(date);
+    };
+    const historyEntities = Object.values(hass.states).filter(
+      (entity) => entity.attributes?.scandinavia_alarm_history === true
+    );
+    const history = historyEntities.length === 1 ? historyEntities[0].attributes : null;
     const unknownSummary = ["A", "B", "C", "D", "E"].filter((category) =>
       status(hass.states[`binary_sensor.vp_summa_${category.toLowerCase()}_larm`]) === "Okänt");
     this.shadowRoot.querySelector("#summary-status").textContent = unknownSummary.length
@@ -90,7 +107,11 @@ class ScandinaviaAlarmCard extends HTMLElement {
       .sort((a, b) => address(a) - address(b));
     const rows = alarms.map(([id, entity]) => {
       const name = entity.attributes.friendly_name || id;
-      return `<li>${escape(entity.attributes.alarm_category || "Okänd kategori")}: ${escape(name)} — ${status(entity)}</li>`;
+      const currentStatus = status(entity);
+      const date = currentStatus === "Aktivt"
+        ? ` — Registrerat: ${escape(formatTime(history?.active?.[address([id, entity])]))}` : "";
+      const style = currentStatus === "Aktivt" ? ' class="active"' : "";
+      return `<li${style}>${escape(entity.attributes.alarm_category || "Okänd kategori")}: ${escape(name)} — ${currentStatus}${date}</li>`;
     }).join("");
     const missing = Math.max(0, 136 - excluded.size - new Set(
       allAlarms.map(address)
@@ -98,8 +119,15 @@ class ScandinaviaAlarmCard extends HTMLElement {
     this.shadowRoot.querySelector("#alarms").innerHTML = `
       ${rows ? `<ul>${rows}</ul>` : !missing
         ? "<p>Inga aktiva eller okända enskilda larm.</p>"
-        : ""}
-      ${missing ? `<p>${missing} enskilda larm saknas och har okänd status.</p>` : ""}`;
+        : ""}`;
+    const recent = Array.isArray(history?.recent) ? history.recent.slice(0, 5) : null;
+    this.shadowRoot.querySelector("#history").innerHTML = recent === null
+      ? `<p>${historyEntities.length > 1
+        ? "Flera larmhistoriker hittades; det går inte att avgöra vilken som ska visas."
+        : "Larmhistorik är inte tillgänglig."}</p>`
+      : recent.length
+        ? `<ul>${recent.map((event) => `<li class="cleared">${escape(event.category || "Okänd kategori")}: ${escape(event.name || `Larm ${event.address}`)} — Återgått: ${escape(formatTime(event.cleared))}</li>`).join("")}</ul>`
+        : "<p>Inga registrerade återgångar.</p>";
   }
 
   getCardSize() { return 4; }

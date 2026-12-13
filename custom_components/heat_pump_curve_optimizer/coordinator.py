@@ -42,6 +42,7 @@ from .heating_history import HeatingHistory, VALID_ACTIONS
 _LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
+    from .alarm_history_manager import AlarmHistoryManager
     from .modbus_coordinator import ModbusCoordinator
 
 
@@ -77,6 +78,7 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.modbus: ModbusCoordinator | None = None
+        self.alarm_history: AlarmHistoryManager | None = None
         self.settings = {**entry.data, **entry.options}
         interval_hours = _number(self.settings.get(CALCULATION_INTERVAL, 48))
         if interval_hours is None or interval_hours not in (24, 48, 72):

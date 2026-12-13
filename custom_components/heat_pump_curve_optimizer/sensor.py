@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
@@ -11,10 +11,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, TARGET_HEATING_FRACTION
+from .alarm_registers import ALARMS
 from .coordinator import CurveCoordinator
 from .modbus_coordinator import ModbusCoordinator
 from .modbus_entity import ModbusEntity
 from .modbus_registers import Register, SENSORS
+
+if TYPE_CHECKING:
+    from .alarm_history_manager import AlarmHistoryManager
 
 
 async def async_setup_entry(
@@ -25,6 +29,8 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [CurveRecommendation(coordinator, entry), CurveStatus(coordinator, entry)]
     if coordinator.modbus is not None:
         entities.extend(ModbusSensor(coordinator.modbus, register) for register in SENSORS)
+        if coordinator.alarm_history is not None:
+            entities.append(AlarmHistorySensor(coordinator.modbus, coordinator.alarm_history, entry))
     async_add_entities(entities)
 
 
@@ -37,6 +43,44 @@ class ModbusSensor(ModbusEntity, SensorEntity):
     @property
     def native_value(self) -> float | int | None:
         return self.coordinator.data.get(self.register.name)
+
+
+class AlarmHistorySensor(CoordinatorEntity[ModbusCoordinator], SensorEntity):
+    """Expose the persisted alarm history to the bundled card."""
+
+    _attr_name = "Scandinavia 9000 larmhistorik"
+    _attr_icon = "mdi:history"
+
+    def __init__(
+        self, coordinator: ModbusCoordinator, manager: AlarmHistoryManager, entry: ConfigEntry
+    ) -> None:
+        super().__init__(coordinator)
+        self.manager = manager
+        self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_alarm_history"
+
+    @property
+    def native_value(self) -> int:
+        return len(self.manager.history.recent)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        definitions = {alarm.address + 1: alarm for alarm in ALARMS}
+        return {
+            "scandinavia_alarm_history": True,
+            "active": {
+                str(address): timestamp
+                for address, timestamp in self.manager.history.active.items()
+            },
+            "recent": [
+                {
+                    **event,
+                    "name": definitions[event["address"]].label,
+                    "category": definitions[event["address"]].category,
+                }
+                for event in self.manager.history.recent
+                if event["address"] in definitions
+            ],
+        }
 
 
 class CurveRecommendation(CoordinatorEntity[CurveCoordinator], SensorEntity):

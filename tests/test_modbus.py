@@ -428,7 +428,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.coordinator.data = await self.coordinator._async_update_data()
         entry = SimpleNamespace(entry_id="pump")
         hass = SimpleNamespace(data={"heat_pump_curve_optimizer": {
-            entry.entry_id: SimpleNamespace(modbus=self.coordinator),
+            entry.entry_id: SimpleNamespace(modbus=self.coordinator, alarm_history=None),
         }})
         entities = []
         await sensor.async_setup_entry(hass, entry, entities.extend)
@@ -470,6 +470,32 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         await climate.async_setup_entry(hass, entry, entities.extend)
         await number.async_setup_entry(hass, entry, entities.extend)
         self.assertEqual(len(entities), 2)
+
+    async def test_alarm_history_sensor_exposes_active_and_persisted_clearances(self):
+        sensor, _, _, _ = load_platforms(self.registers, self.transport)
+        history = SimpleNamespace(
+            active={101: "2026-12-13T10:00:00+00:00"},
+            recent=[{
+                "address": 101, "started": "2026-12-13T09:00:00+00:00",
+                "cleared": "2026-12-13T09:30:00+00:00",
+            }],
+        )
+        entry = SimpleNamespace(entry_id="pump")
+        hass = SimpleNamespace(data={"heat_pump_curve_optimizer": {
+            entry.entry_id: SimpleNamespace(
+                modbus=self.coordinator, alarm_history=SimpleNamespace(history=history)
+            ),
+        }})
+        entities = []
+        await sensor.async_setup_entry(hass, entry, entities.extend)
+        history_sensor = next(
+            entity for entity in entities if isinstance(entity, sensor.AlarmHistorySensor)
+        )
+        self.assertEqual(history_sensor.native_value, 1)
+        attributes = history_sensor.extra_state_attributes
+        self.assertTrue(attributes["scandinavia_alarm_history"])
+        self.assertEqual(attributes["active"]["101"], "2026-12-13T10:00:00+00:00")
+        self.assertEqual(attributes["recent"][0]["name"], "Högt tryck gaskrets")
 
 
 if __name__ == "__main__":

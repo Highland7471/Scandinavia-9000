@@ -132,9 +132,15 @@ uteslutna för alla användare. Blocken kan innehålla dessa adresser, men bitar
 ignoreras. Tidigare larmentiteter kan ligga kvar som otillgängliga i
 entitetsregistret; de tas inte bort automatiskt.
 Misslyckade avläsningar visas som okända, inte som larmfria. Vissa larm gäller
-endast tillvalsutrustning. Kortet visar aktuellt tillstånd, inte larmhistorik,
-och kan inte kvittera eller återställa larm. De enskilda larmens avläsning är
-testad med simulator men ännu inte verifierad mot en fysisk värmepump.
+endast tillvalsutrustning. Aktiva larm visas i rött med den registrerade
+starttiden när den är känd. De fem senaste återgångarna visas i grönt med tid
+för återgången; de tio senaste sparas beständigt i Home Assistant. Vid uppstart
+importeras tillgänglig Recorder-historik upp till 365 dagar, begränsad av
+Recorder-inställningarna. Vid kommunikationsavbrott är larmstatus okänd och
+återgångar under avbrottet kan inte tidsbestämmas. Tiderna är när ändringen
+observerades av integrationen, inte nödvändigtvis när den inträffade i pumpen.
+Kortet kan inte kvittera eller återställa larm. De enskilda larmens avläsning
+är testad med simulator men ännu inte verifierad mot en fysisk värmepump.
 
 När direkt Modbus är aktiverat kan du lägga till ett separat kort av typen
 `custom:varmekurva-controls-card` på valfri dashboardvy. Det visar två manuella reglage:

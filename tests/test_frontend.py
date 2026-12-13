@@ -215,7 +215,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         )
         self.hass.bus = SimpleNamespace(async_listen_once=Mock(return_value=lambda: None))
         curve = SimpleNamespace(
-            modbus=None, async_initialize=AsyncMock(return_value=lambda: None),
+            modbus=None, alarm_history=None, async_initialize=AsyncMock(return_value=lambda: None),
             async_config_entry_first_refresh=AsyncMock(),
         )
         pump = SimpleNamespace(close=Mock(), async_config_entry_first_refresh=AsyncMock())
@@ -225,10 +225,19 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_direct_modbus_setup_and_socket_cleanup_callbacks(self):
         entry, curve, pump, module = self.entry_context()
+        history = SimpleNamespace(
+            async_initialize=AsyncMock(), async_shutdown=AsyncMock(), close=Mock()
+        )
+        history_module = ModuleType("_frontend_test.alarm_history_manager")
+        history_module.AlarmHistoryManager = Mock(return_value=history)
         with patch.object(self.module, "CurveCoordinator", return_value=curve), patch.dict(
-            sys.modules, {"_frontend_test.modbus_coordinator": module}
+            sys.modules, {
+                "_frontend_test.modbus_coordinator": module,
+                "_frontend_test.alarm_history_manager": history_module,
+            }
         ):
             self.assertTrue(await self.module.async_setup_entry(self.hass, entry))
+        history.async_initialize.assert_awaited_once()
         pump.async_config_entry_first_refresh.assert_awaited_once()
         self.assertIs(curve.modbus, pump)
         self.hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(
@@ -240,6 +249,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         stop_callback(None)
         pump.close.assert_called_once()
         self.assertTrue(await self.module.async_unload_entry(self.hass, entry))
+        history.async_shutdown.assert_awaited_once()
         self.assertNotIn(entry.entry_id, self.hass.data[self.module.DOMAIN])
 
     async def test_disabled_modbus_preserves_existing_recommendation_mode(self):

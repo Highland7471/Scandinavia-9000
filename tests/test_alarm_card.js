@@ -6,6 +6,7 @@ global.HTMLElement = class {
       "#summary": { replaceChildren(child) { this.child = child; } },
       "#summary-status": {},
       "#alarms": {},
+      "#history": {},
     };
     this.shadowRoot = { querySelector: (selector) => nodes[selector] };
   }
@@ -25,6 +26,7 @@ test("summary indicators and individual alarms", async () => {
   assert.equal(window.customCards[0].type, "scandinavia-alarm-card");
   const card = new Card();
   card.setConfig({});
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Enskilda larm kan gälla utrustning som inte är installerad/);
   const alarm = (state, category, address, name) => ({
     state, attributes: { scandinavia_alarm: true, alarm_category: category, alarm_address: address, friendly_name: name },
   });
@@ -65,9 +67,9 @@ test("summary indicators and individual alarms", async () => {
   } };
   assert.match(alarms.innerHTML, /Okänd kategori: Givare ute flakt avbrott — Okänt/);
   assert.doesNotMatch(alarms.innerHTML, /Givare brine in avbrott/);
-  assert.match(alarms.innerHTML, /108 enskilda larm saknas och har okänd status/);
+  assert.doesNotMatch(alarms.innerHTML, /enskilda larm saknas/);
   card.hass = { states: {} };
-  assert.match(alarms.innerHTML, /109 enskilda larm saknas och har okänd status/);
+  assert.doesNotMatch(alarms.innerHTML, /enskilda larm saknas/);
   assert.doesNotMatch(alarms.innerHTML, /Inga aktiva eller okända enskilda larm/);
   const excluded = new Set([
     105, 106, 107, 118, 161, 167, 171, 172, 173, 201, 202, 203, 204,
@@ -85,9 +87,44 @@ test("summary indicators and individual alarms", async () => {
   assert.match(alarms.innerHTML, /Inga aktiva eller okända enskilda larm/);
   delete complete["binary_sensor.alarm_101"];
   card.hass = { states: complete };
-  assert.match(alarms.innerHTML, /1 enskilda larm saknas och har okänd status/);
+  assert.doesNotMatch(alarms.innerHTML, /enskilda larm saknas/);
   assert.doesNotMatch(alarms.innerHTML, /Inga aktiva eller okända enskilda larm/);
   assert.equal(summaryCard.hass, card._hass);
+});
+
+test("active and five most recent cleared alarms show timestamps and safe names", async () => {
+  const card = new Card();
+  card.setConfig({});
+  const events = Array.from({ length: 10 }, (_, index) => ({
+    address: 101 + index, category: "B", name: index === 0 ? "<larm>" : `Larm ${index}`,
+    cleared: `2026-12-${String(12 - index).padStart(2, "0")}T10:00:00+00:00`,
+  }));
+  card.hass = { config: { time_zone: "Europe/Stockholm" }, states: {
+    "binary_sensor.vp_larm_101": {
+      state: "on", attributes: {
+        scandinavia_alarm: true, alarm_address: 101, alarm_category: "B", friendly_name: "Aktivt",
+      },
+    },
+    "sensor.larmhistorik": { attributes: {
+      scandinavia_alarm_history: true, active: { 101: "2026-12-13T10:00:00+00:00" }, recent: events,
+    } },
+  } };
+  await new Promise(setImmediate);
+  const active = card.shadowRoot.querySelector("#alarms").innerHTML;
+  const history = card.shadowRoot.querySelector("#history").innerHTML;
+  assert.match(active, /class="active".*Aktivt — Registrerat: 2026-12-13 11:00/);
+  assert.match(history, /class="cleared".*&lt;larm&gt; — Återgått: 2026-12-12 11:00/);
+  assert.equal((history.match(/class="cleared"/g) || []).length, 5);
+  assert.doesNotMatch(history, /Larm 5/);
+  card._hass.states["sensor.larmhistorik"].attributes.active[101] = null;
+  card.hass = card._hass;
+  assert.match(card.shadowRoot.querySelector("#alarms").innerHTML, /tidpunkt okänd/);
+  card._hass.states["sensor.annan_larmhistorik"] = {
+    attributes: { scandinavia_alarm_history: true, active: { 101: "2026-12-13T10:00:00Z" }, recent: [] },
+  };
+  card.hass = card._hass;
+  assert.match(card.shadowRoot.querySelector("#history").innerHTML, /Flera larmhistoriker/);
+  assert.match(card.shadowRoot.querySelector("#alarms").innerHTML, /tidpunkt okänd/);
 });
 
 test("summary helper errors are visible", async () => {

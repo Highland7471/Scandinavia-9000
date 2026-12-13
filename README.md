@@ -103,9 +103,17 @@ Modbus reads the retained 109 individual alarms in four blocks every 60
 seconds; failed reads are unknown, not inactive. Alarms for district heating,
 solar, cooling and the brine/cold side are excluded for all users. The blocks
 can include their addresses, but those bits are discarded. Some alarms apply only to
-optional equipment. The card reports current values, not alarm history, and
-does not acknowledge or reset alarms. Alarm readings have been tested with a
-simulator, not verified against a physical heat pump.
+optional equipment. Active alarms are shown in red with their observed start
+time when known; the five most recently cleared alarms are shown in green with
+their observed clearance times. The integration stores the ten most recent
+clearances in Home Assistant's persistent integration storage and imports
+available Recorder history on setup (up to 365 days). Recorder retention and
+excluded entities limit what can be imported. A status lost during a
+communication gap is unknown: a clearance during that gap cannot be dated
+and is not recorded as a confirmed event. Polling means timestamps describe
+when the integration observed a change, not the exact time at the pump.
+The card does not acknowledge or reset alarms. Alarm readings have been tested
+with a simulator, not verified against a physical heat pump.
 
 ```yaml
 type: custom:scandinavia-alarm-card
