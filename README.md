@@ -84,8 +84,8 @@ This migrates the existing pump YAML profile: 24 sensors, 11 operating/summary
 alarm binary sensors and `climate.vp_radiator_stopp_clim`. Registers are already
 zero-based; signed 16-bit temperatures use scale 0.1 and 32-bit counters use
 high-word-first ordering. The existing names, units and state classes are
-retained. Reads run every 60 seconds, except `binary_sensor.vp_cp` (15 seconds,
-the YAML default). The connection keeps the existing 5-second startup delay,
+retained. Reads run approximately every 60 seconds, including `binary_sensor.vp_cp`.
+The connection keeps the existing 5-second startup delay,
 5-millisecond inter-message wait and 10-second timeout.
 
 Curve recommendations remain read-only. A manual temperature action on the

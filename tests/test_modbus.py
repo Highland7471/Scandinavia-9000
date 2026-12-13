@@ -255,11 +255,14 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.requests.clear()
         with patch.object(self.transport, "monotonic", return_value=115):
             await self.coordinator._async_update_data()
-        self.assertEqual(self.requests, [(1, 41, 1, 127)])
-        self.requests.clear()
+        self.assertEqual(self.requests, [])
+        with patch.object(self.transport, "monotonic", return_value=159):
+            await self.coordinator._async_update_data()
+        self.assertEqual(self.requests, [])
         with patch.object(self.transport, "monotonic", return_value=160):
             await self.coordinator._async_update_data()
         self.assertEqual(len(self.requests), len(self.registers.REGISTERS) + 4)
+        self.assertIn((1, 41, 1, 127), self.requests)
 
     async def test_alarm_reads_use_documented_ranges_and_preserve_unknowns(self):
         data = await self.coordinator._async_update_data()

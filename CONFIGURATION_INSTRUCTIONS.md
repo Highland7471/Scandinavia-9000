@@ -97,8 +97,8 @@ Elmätarens anslutning **Värmepump-el** ska ligga kvar i YAML.
 Temperaturerna läses som signerade 16-bitarsvärden; drifttids-/starträknarna är
 osignerade 32-bitarsvärden utan ordväxling. Samma adresser, skalningar, enheter
 och tillståndsklasser används som i den gamla YAML-konfigurationen.
-Avläsningsintervallet är 60 sekunder, förutom `binary_sensor.vp_cp` som behåller
-YAML-standardvärdet 15 sekunder. Registerfel gör den berörda entiteten
+Avläsningsintervallet är cirka 60 sekunder, även för `binary_sensor.vp_cp`.
+Registerfel gör den berörda entiteten
 otillgänglig och loggas; ett kommunikationsavbrott gör pumpentiteterna otillgängliga.
 
 Radiatorstopp visar samma börvärde som både aktuell temperatur och måltemperatur,

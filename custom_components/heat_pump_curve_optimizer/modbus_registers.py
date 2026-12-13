@@ -82,7 +82,7 @@ BINARY_SENSORS = tuple(
         ("VP_SUMMA_C_LARM", 73, 60),
         ("VP_SUMMA_D_LARM", 74, 60),
         ("VP_SUMMA_E_LARM", 75, 60),
-        ("VP_CP", 41, 15),
+        ("VP_CP", 41, 60),
     )
 )
 
