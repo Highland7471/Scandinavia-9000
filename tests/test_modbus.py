@@ -160,6 +160,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.failed_readback_address = None
         self.active_alarms = {100, 161, 205, 295}
         self.writers = set()
+        self.sleep = AsyncMock()
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
         port = self.server.sockets[0].getsockname()[1]
         entry = SimpleNamespace(data={
@@ -169,7 +170,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.coordinator = self.transport.ModbusCoordinator(None, entry)
         self.asyncio_patch = patch.object(
             self.transport, "asyncio", SimpleNamespace(
-                Lock=asyncio.Lock, sleep=AsyncMock(),
+                Lock=asyncio.Lock, sleep=self.sleep,
             ),
         )
         self.asyncio_patch.start()
@@ -247,6 +248,11 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn((4, 199, 2, 127), self.requests)
         self.assertIn((1, 31, 1, 127), self.requests)
         self.assertFalse(any(function == 16 for function, *_ in self.requests))
+
+    async def test_poll_requests_use_inter_message_delay(self):
+        await self.coordinator._async_update_data()
+        delays = [awaited.args[0] for awaited in self.sleep.await_args_list]
+        self.assertEqual(delays, [5, *([0.05] * len(self.requests))])
 
     async def test_individual_poll_intervals_and_no_extra_register_ranges(self):
         with patch.object(self.transport, "monotonic", return_value=100):
@@ -335,9 +341,11 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_manual_temperature_uses_fc16_and_readback(self):
         self.coordinator.data = await self.coordinator._async_update_data()
+        self.sleep.reset_mock()
         self.requests.clear()
         await self.coordinator.async_set_radiator_stop(21)
         self.assertEqual(self.requests, [(16, 603, 1, 127), (3, 603, 1, 127)])
+        self.sleep.assert_awaited_once_with(0.05)
         self.assertEqual(self.radiator_stop, 210)
         self.assertEqual(self.coordinator.data["VP_radiator_stopp"], 21)
         self.requests.clear()

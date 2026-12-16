@@ -21,6 +21,7 @@ from .modbus_registers import CURVE_CONTROL_LIMITS, REGISTERS, SENSORS
 
 _LOGGER = logging.getLogger(__name__)
 
+MODBUS_INTER_MESSAGE_DELAY = 0.05
 
 ALARM_READ_RANGES = ((100, 21), (159, 19), (200, 64), (264, 32))
 ALARM_GROUPS = tuple(
@@ -86,7 +87,7 @@ class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | Non
                         values[register.name] = bool(result.bits[0])
                     else:
                         values[register.name] = register.decode(result.registers)
-                    await asyncio.sleep(0.005)
+                    await asyncio.sleep(MODBUS_INTER_MESSAGE_DELAY)
                 for start, count, group in ALARM_GROUPS:
                     key = f"alarm_group_{start}"
                     if monotonic() - self._last_reads.get(key, -math.inf) < 60:
@@ -102,7 +103,7 @@ class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | Non
                     else:
                         for alarm in group:
                             values[alarm.name] = bool(result.bits[alarm.address - start])
-                    await asyncio.sleep(0.005)
+                    await asyncio.sleep(MODBUS_INTER_MESSAGE_DELAY)
                 if not any(value is not None for value in values.values()):
                     raise UpdateFailed("No heat pump registers could be read")
                 return values
@@ -173,7 +174,7 @@ class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | Non
                     raise HomeAssistantError(
                         f"Heat pump rejected the {name} write: {result}"
                     )
-                await asyncio.sleep(0.005)
+                await asyncio.sleep(MODBUS_INTER_MESSAGE_DELAY)
                 result = await self.client.read_holding_registers(
                     register.address, count=register.count,
                     device_id=self.device_address,
