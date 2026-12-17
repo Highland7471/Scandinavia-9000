@@ -24,7 +24,7 @@ async def async_setup_entry(
 class ModbusBinarySensor(ModbusEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
-        value = self.coordinator.data.get(self.register.name)
+        value = (self.coordinator.data or {}).get(self.register.name)
         return bool(value) if value is not None else None
 
 

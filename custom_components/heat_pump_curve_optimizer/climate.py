@@ -41,7 +41,7 @@ class RadiatorStop(ModbusEntity, ClimateEntity):
 
     @property
     def native_current_temperature(self) -> float | None:
-        return self.coordinator.data.get(self.register.name)
+        return (self.coordinator.data or {}).get(self.register.name)
 
     @property
     def native_target_temperature(self) -> float | None:

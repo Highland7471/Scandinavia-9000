@@ -49,6 +49,7 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
   assert.equal(window.customCards[0].type, "scandinavia-heat-pump-card");
   const card = new Card();
   card.setConfig({});
+  assert.match(card.shadowRoot.innerHTML, /#card\s*\{\s*container-type:\s*inline-size/);
   const hass = { states: {} };
   card.hass = hass;
   await new Promise(setImmediate);
@@ -70,6 +71,11 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
       "binary_sensor.vp_cp", "sensor.vp_varme_sekundar_fl_bor",
     ],
   );
+  const labels = createdConfig.elements.filter((element) => element.type === "state-label");
+  assert.ok(labels.length > 0);
+  for (const label of labels) {
+    assert.equal(label.style.color, "#111111");
+  }
   const compressorArrow = createdConfig.elements.find((element) =>
     element.entity === "binary_sensor.vp_drift_kp1"
   );
@@ -124,7 +130,7 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
     assert.equal(indicator.type, "state-icon");
     assert.equal(indicator.icon, "mdi:triangle");
     assert.equal(indicator.state_color, true);
-    assert.equal(indicator.style["--mdc-icon-size"], "12px");
+    assert.equal(indicator.style["--mdc-icon-size"], "min(12px, 2.4cqw)");
     assert.equal(indicator.style["--state-binary_sensor-on-color"], "#4caf50");
     assert.equal(indicator.style["--state-binary_sensor-off-color"], "#808080");
   }

@@ -479,6 +479,24 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         await number.async_setup_entry(hass, entry, entities.extend)
         self.assertEqual(len(entities), 2)
 
+    async def test_entities_are_unavailable_until_first_modbus_read(self):
+        sensor, binary, climate, number = load_platforms(self.registers, self.transport)
+        register = self.registers.SENSORS[0]
+        entities = [
+            sensor.ModbusSensor(self.coordinator, register),
+            binary.ModbusBinarySensor(self.coordinator, self.registers.BINARY_SENSORS[0]),
+            climate.RadiatorStop(self.coordinator),
+            number.CurveSetting(self.coordinator, register, 10, 25, 1),
+        ]
+        for entity in entities:
+            self.assertFalse(entity.available)
+        self.assertIsNone(entities[0].native_value)
+        self.assertIsNone(entities[1].is_on)
+        self.assertIsNone(entities[2].native_current_temperature)
+        self.assertIsNone(entities[3].native_value)
+        with self.assertRaisesRegex(HomeAssistantError, "no confirmed current reading"):
+            await entities[2].async_set_temperature(temperature=21)
+
     async def test_alarm_history_sensor_exposes_active_and_persisted_clearances(self):
         sensor, _, _, _ = load_platforms(self.registers, self.transport)
         history = SimpleNamespace(
@@ -491,7 +509,7 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         entry = SimpleNamespace(entry_id="pump")
         hass = SimpleNamespace(data={"heat_pump_curve_optimizer": {
             entry.entry_id: SimpleNamespace(
-                modbus=self.coordinator, alarm_history=SimpleNamespace(history=history)
+                modbus=self.coordinator, alarm_history=SimpleNamespace(history=history, ready=False)
             ),
         }})
         entities = []
@@ -499,6 +517,9 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         history_sensor = next(
             entity for entity in entities if isinstance(entity, sensor.AlarmHistorySensor)
         )
+        self.assertFalse(history_sensor.available)
+        history_sensor.manager.ready = True
+        self.assertTrue(history_sensor.available)
         self.assertEqual(history_sensor.native_value, 1)
         attributes = history_sensor.extra_state_attributes
         self.assertTrue(attributes["scandinavia_alarm_history"])

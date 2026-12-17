@@ -42,7 +42,7 @@ class ModbusSensor(ModbusEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | int | None:
-        return self.coordinator.data.get(self.register.name)
+        return (self.coordinator.data or {}).get(self.register.name)
 
 
 class AlarmHistorySensor(CoordinatorEntity[ModbusCoordinator], SensorEntity):
@@ -57,6 +57,10 @@ class AlarmHistorySensor(CoordinatorEntity[ModbusCoordinator], SensorEntity):
         super().__init__(coordinator)
         self.manager = manager
         self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_alarm_history"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.manager.ready
 
     @property
     def native_value(self) -> int:

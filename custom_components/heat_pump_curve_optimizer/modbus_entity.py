@@ -28,5 +28,5 @@ class ModbusEntity(CoordinatorEntity[ModbusCoordinator]):
     def available(self) -> bool:
         return (
             super().available
-            and self.coordinator.data.get(self.register.name) is not None
+            and (self.coordinator.data or {}).get(self.register.name) is not None
         )

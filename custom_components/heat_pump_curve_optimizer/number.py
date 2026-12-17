@@ -51,7 +51,7 @@ class CurveSetting(ModbusEntity, NumberEntity):
     @property
     def native_value(self) -> float | int | None:
         """Return the most recently confirmed holding-register value."""
-        value = self.coordinator.data.get(self.register.name)
+        value = (self.coordinator.data or {}).get(self.register.name)
         return value if isinstance(value, (float, int)) and not isinstance(value, bool) else None
 
     async def async_set_native_value(self, value: float) -> None:

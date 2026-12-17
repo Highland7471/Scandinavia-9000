@@ -105,6 +105,9 @@ high-word-first ordering. The existing names, units and state classes are
 retained. Reads run approximately every 60 seconds, including `binary_sensor.vp_cp`.
 The connection uses a 5-second startup delay, a 50-millisecond inter-message
 wait and a 10-second timeout to leave time for the Modbus gateway between requests.
+The first Modbus read runs in the background after integration setup. Pump
+entities remain unavailable until their values have been read; a failed read
+is logged and subsequent polling retries it.
 
 Curve recommendations remain read-only. A manual temperature action on the
 radiator-stop climate entity writes 10–25 °C to register 603 using function 16,

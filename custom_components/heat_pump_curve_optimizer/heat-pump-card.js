@@ -9,7 +9,7 @@ const pumpStateIcon = (entity, title, left, top, rotate) => ({
     left,
     top,
     transform: `translate(-50%, -50%) rotate(${rotate})`,
-    "--mdc-icon-size": "12px",
+    "--mdc-icon-size": "min(12px, 2.4cqw)",
     "--state-binary_sensor-on-color": "#4caf50",
     "--state-binary_sensor-off-color": "#808080",
   },
@@ -117,7 +117,9 @@ const HEAT_PUMP_ELEMENTS = [
     style: { left: "90%", top: "1%" },
     type: "state-label",
   },
-];
+].map((element) => element.type === "state-label"
+  ? { ...element, style: { ...element.style, color: "#111111" } }
+  : element);
 
 const enableEntityMoreInfo = (element) => {
   element.setAttribute("role", "button");
@@ -229,7 +231,7 @@ class ScandinaviaHeatPumpCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.innerHTML = `
-        <style>:host { display: block; }</style>
+        <style>:host { display: block; } #card { container-type: inline-size; }</style>
         <div id="card"></div>`;
     }
     this._renderCard();

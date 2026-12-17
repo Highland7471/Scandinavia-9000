@@ -147,6 +147,33 @@ class AlarmHistoryManagerTests(unittest.IsolatedAsyncioTestCase):
         )
         await self.manager.async_shutdown()
 
+    async def test_no_initial_read_does_not_record_an_alarm_clearance(self):
+        self.coordinator.data = None
+        await self.manager.async_initialize()
+        self.assertTrue(self.manager.ready)
+        self.assertEqual(len(self.manager.history.recent), 1)
+        self.coordinator.data = {"VP_LARM_101": False}
+        self.manager._handle_update()
+        self.assertEqual(len(self.manager.history.recent), 1)
+        await self.manager.async_shutdown()
+
+    async def test_import_ends_before_delayed_initialization(self):
+        async def capture_import(job):
+            self.assertEqual(job.args[2], START + timedelta(minutes=10))
+            return job()
+
+        self.hass.async_add_executor_job.side_effect = capture_import
+        with patch.object(self.module.dt_util, "utcnow", return_value=START + timedelta(minutes=11)):
+            await self.manager.async_initialize()
+        await self.manager.async_shutdown()
+
+    async def test_failed_history_save_does_not_mark_history_ready(self):
+        with patch.object(self.manager._store, "async_save", side_effect=OSError("disk")):
+            with self.assertRaisesRegex(OSError, "disk"):
+                await self.manager.async_initialize()
+        self.assertFalse(self.manager.ready)
+        self.unsubscribe.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

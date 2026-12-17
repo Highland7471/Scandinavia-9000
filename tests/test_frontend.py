@@ -1,5 +1,6 @@
 """Tests for serving the integration's bundled dashboard card."""
 
+import asyncio
 import importlib.util
 from pathlib import Path
 import sys
@@ -227,6 +228,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
             options={},
             async_on_unload=Mock(),
             add_update_listener=Mock(return_value=lambda: None),
+            async_create_background_task=lambda hass, coro, name: asyncio.create_task(coro, name=name),
         )
         self.hass.config_entries = SimpleNamespace(
             async_entries=Mock(return_value=[entry]),
@@ -235,10 +237,14 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         )
         self.hass.bus = SimpleNamespace(async_listen_once=Mock(return_value=lambda: None))
         curve = SimpleNamespace(
-            modbus=None, alarm_history=None, async_initialize=AsyncMock(return_value=lambda: None),
+            modbus=None, alarm_history=None, modbus_startup_task=None,
+            async_initialize=AsyncMock(return_value=lambda: None),
             async_config_entry_first_refresh=AsyncMock(),
+            async_request_refresh=AsyncMock(),
         )
-        pump = SimpleNamespace(close=Mock(), async_config_entry_first_refresh=AsyncMock())
+        pump = SimpleNamespace(
+            close=Mock(), async_refresh=AsyncMock(), async_update_listeners=Mock()
+        )
         module = ModuleType("_frontend_test.modbus_coordinator")
         module.ModbusCoordinator = Mock(return_value=pump)
         return entry, curve, pump, module
@@ -246,7 +252,8 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
     async def test_direct_modbus_setup_and_socket_cleanup_callbacks(self):
         entry, curve, pump, module = self.entry_context()
         history = SimpleNamespace(
-            async_initialize=AsyncMock(), async_shutdown=AsyncMock(), close=Mock()
+            async_initialize=AsyncMock(), async_shutdown=AsyncMock(), close=Mock(),
+            ready=True,
         )
         history_module = ModuleType("_frontend_test.alarm_history_manager")
         history_module.AlarmHistoryManager = Mock(return_value=history)
@@ -257,8 +264,11 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
             }
         ):
             self.assertTrue(await self.module.async_setup_entry(self.hass, entry))
+            await curve.modbus_startup_task
         history.async_initialize.assert_awaited_once()
-        pump.async_config_entry_first_refresh.assert_awaited_once()
+        pump.async_refresh.assert_awaited_once()
+        pump.async_update_listeners.assert_called_once()
+        curve.async_request_refresh.assert_awaited_once()
         self.assertIs(curve.modbus, pump)
         self.hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(
             entry, ["sensor", "binary_sensor", "climate", "number"]
@@ -296,16 +306,39 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
                 await self.module.async_setup_entry(self.hass, entry)
         module.ModbusCoordinator.assert_not_called()
 
-    async def test_failed_first_modbus_refresh_closes_socket(self):
+    async def test_setup_returns_before_modbus_and_unload_cancels_pending_read(self):
         entry, curve, pump, module = self.entry_context()
-        pump.async_config_entry_first_refresh.side_effect = self.module.ConfigEntryNotReady()
+        read_started = asyncio.Event()
+        read_cancelled = asyncio.Event()
+
+        async def pending_read():
+            read_started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                read_cancelled.set()
+
+        pump.async_refresh.side_effect = pending_read
+        history = SimpleNamespace(
+            async_initialize=AsyncMock(), async_shutdown=AsyncMock(), close=Mock(),
+            ready=False,
+        )
+        history_module = ModuleType("_frontend_test.alarm_history_manager")
+        history_module.AlarmHistoryManager = Mock(return_value=history)
         with patch.object(self.module, "CurveCoordinator", return_value=curve), patch.dict(
-            sys.modules, {"_frontend_test.modbus_coordinator": module}
-        ), self.assertRaises(self.module.ConfigEntryNotReady):
-            await self.module.async_setup_entry(self.hass, entry)
-        pump.close.assert_called_once()
-        curve.async_initialize.assert_not_awaited()
-        self.hass.config_entries.async_forward_entry_setups.assert_not_awaited()
+            sys.modules, {
+                "_frontend_test.modbus_coordinator": module,
+                "_frontend_test.alarm_history_manager": history_module,
+            }
+        ):
+            self.assertTrue(await self.module.async_setup_entry(self.hass, entry))
+            await asyncio.wait_for(read_started.wait(), timeout=1)
+            self.assertFalse(curve.modbus_startup_task.done())
+            self.assertTrue(await self.module.async_unload_entry(self.hass, entry))
+        self.assertTrue(read_cancelled.is_set())
+        history.async_initialize.assert_not_awaited()
+        history.async_shutdown.assert_not_awaited()
+        history.close.assert_called_once()
 
 
 if __name__ == "__main__":

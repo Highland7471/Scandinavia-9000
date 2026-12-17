@@ -32,8 +32,15 @@ class AlarmHistoryManager:
         self.history = AlarmHistory()
         self._store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_alarm_history")
         self._ready = False
+        self._initialized = False
+        self._history_end = dt_util.utcnow()
         self._pending: list[tuple[datetime, dict[int, bool | None]]] = []
         self._unsubscribe: Callable[[], None] | None = None
+
+    @property
+    def ready(self) -> bool:
+        """Return whether persisted alarm history has been loaded."""
+        return self._initialized
 
     def _snapshot(self) -> dict[int, bool | None]:
         data = self.coordinator.data or {}
@@ -77,8 +84,8 @@ class AlarmHistoryManager:
                         partial(
                             get_significant_states,
                             self.hass,
-                            first_time - timedelta(days=days),
-                            first_time,
+                            self._history_end - timedelta(days=days),
+                            self._history_end,
                             entity_ids=list(entity_alarms),
                             include_start_time_state=True,
                             significant_changes_only=False,
@@ -111,9 +118,11 @@ class AlarmHistoryManager:
             self._pending.clear()
             self._ready = True
             await self._store.async_save({"recent": self.history.recent})
+            self._initialized = True
             initialized = True
         finally:
             if not initialized and self._unsubscribe:
+                self._ready = False
                 self._unsubscribe()
                 self._unsubscribe = None
 

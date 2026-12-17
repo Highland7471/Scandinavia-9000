@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -79,6 +80,7 @@ class CurveCoordinator(DataUpdateCoordinator[CurveData]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.modbus: ModbusCoordinator | None = None
         self.alarm_history: AlarmHistoryManager | None = None
+        self.modbus_startup_task: asyncio.Task[None] | None = None
         self.settings = {**entry.data, **entry.options}
         interval_hours = _number(self.settings.get(CALCULATION_INTERVAL, 48))
         if interval_hours is None or interval_hours not in (24, 48, 72):

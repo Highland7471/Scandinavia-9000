@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import suppress
 import logging
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -11,7 +13,7 @@ from homeassistant.components.lovelace import LOVELACE_DATA, MODE_STORAGE
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers.http import HomeAssistantView
 from homeassistant.helpers.typing import ConfigType
@@ -192,24 +194,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 raise ConfigEntryError("This Modbus endpoint is already configured")
         coordinator.modbus = ModbusCoordinator(hass, entry)
         entry.async_on_unload(coordinator.modbus.close)
-        entry.async_on_unload(hass.bus.async_listen_once(
-            EVENT_HOMEASSISTANT_STOP, lambda event: coordinator.modbus.close()
-        ))
-        try:
-            await coordinator.modbus.async_config_entry_first_refresh()
-        except ConfigEntryNotReady:
-            coordinator.modbus.close()
-            raise
         from .alarm_history_manager import AlarmHistoryManager
 
-        coordinator.alarm_history = AlarmHistoryManager(hass, entry, coordinator.modbus)
-        await coordinator.alarm_history.async_initialize()
+        modbus = coordinator.modbus
+        coordinator.alarm_history = AlarmHistoryManager(hass, entry, modbus)
         entry.async_on_unload(coordinator.alarm_history.close)
+
+        def stop_modbus(event) -> None:
+            if coordinator.modbus_startup_task is not None:
+                coordinator.modbus_startup_task.cancel()
+            modbus.close()
+
+        entry.async_on_unload(hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STOP, stop_modbus
+        ))
     entry.async_on_unload(await coordinator.async_initialize())
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_update_listener))
+    if coordinator.modbus is not None and coordinator.alarm_history is not None:
+        modbus = coordinator.modbus
+        alarm_history = coordinator.alarm_history
+
+        async def initialize_modbus() -> None:
+            await modbus.async_refresh()
+            await coordinator.async_request_refresh()
+            await alarm_history.async_initialize()
+            modbus.async_update_listeners()
+
+        coordinator.modbus_startup_task = entry.async_create_background_task(
+            hass, initialize_modbus(), "Scandinavia 9000 initial Modbus refresh"
+        )
     return True
 
 
@@ -223,7 +239,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     coordinator = hass.data[DOMAIN][entry.entry_id]
+    if coordinator.modbus_startup_task is not None and not coordinator.modbus_startup_task.done():
+        coordinator.modbus_startup_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await coordinator.modbus_startup_task
     if coordinator.alarm_history is not None:
-        await coordinator.alarm_history.async_shutdown()
+        if coordinator.alarm_history.ready:
+            await coordinator.alarm_history.async_shutdown()
+        else:
+            coordinator.alarm_history.close()
     hass.data[DOMAIN].pop(entry.entry_id)
     return True
