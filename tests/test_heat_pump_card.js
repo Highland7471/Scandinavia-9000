@@ -3,14 +3,29 @@ const test = require("node:test");
 
 const content = { replaceChildren(card) { this.card = card; }, textContent: "" };
 let Card;
+const customElementsRegistry = {};
 let createdConfig;
 const pictureCard = {};
 global.HTMLElement = class {
+  constructor() {
+    this.style = {
+      setProperty: (name, value) => { this.style[name] = value; },
+    };
+  }
   attachShadow() {
     this.shadowRoot = {
       innerHTML: "",
       querySelector: () => content,
     };
+  }
+  setAttribute(name, value) {
+    this[name] = value;
+  }
+  click() {
+    if (this.onclick) this.onclick();
+  }
+  dispatchEvent(event) {
+    this.dispatchedEvent = event;
   }
 };
 global.window = {
@@ -22,7 +37,12 @@ global.window = {
     },
   }),
 };
-global.customElements = { define: (_name, card) => { Card = card; } };
+global.customElements = {
+  define: (name, element) => {
+    customElementsRegistry[name] = element;
+    if (name === "scandinavia-heat-pump-card") Card = element;
+  },
+};
 require("../custom_components/heat_pump_curve_optimizer/heat-pump-card.js");
 
 test("registers a card using the bundled diagram and live heat-pump entities", async () => {
@@ -50,6 +70,22 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
       "binary_sensor.vp_cp", "sensor.vp_varme_sekundar_fl_bor",
     ],
   );
+  const compressorArrow = createdConfig.elements.find((element) =>
+    element.entity === "binary_sensor.vp_drift_kp1"
+  );
+  assert.equal(compressorArrow.type, "custom:scandinavia-flow-arrow");
+  assert.deepEqual(
+    [compressorArrow.style.left, compressorArrow.style.top],
+    ["36.59%", "35.82%"],
+  );
+  const heaterIndicator = createdConfig.elements.find((element) =>
+    element.entity === "binary_sensor.vp_ts1_elpatron1"
+  );
+  assert.equal(heaterIndicator.type, "custom:scandinavia-heater-indicator");
+  assert.deepEqual(
+    [heaterIndicator.style.left, heaterIndicator.style.top],
+    ["48.80%", "35.76%"],
+  );
   const pumpIndicators = createdConfig.elements.filter((element) =>
     [
       "binary_sensor.vp_rad_shunt1_cp",
@@ -63,8 +99,20 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
     "binary_sensor.vp_cp_kbp1_on": "270deg",
     "binary_sensor.vp_cp": "90deg",
   };
+  const expectedPositions = {
+    "binary_sensor.vp_rad_shunt1_cp": ["85.68%", "17.01%"],
+    "binary_sensor.vp_cp_kbp1_on": ["20.96%", "52.96%"],
+    "binary_sensor.vp_cp": ["54.95%", "35.82%"],
+  };
   for (const indicator of pumpIndicators) {
-    assert.equal(indicator.style.rotate, expectedRotations[indicator.entity]);
+    assert.equal(
+      indicator.style.transform,
+      `translate(-50%, -50%) rotate(${expectedRotations[indicator.entity]})`,
+    );
+    assert.deepEqual(
+      [indicator.style.left, indicator.style.top],
+      expectedPositions[indicator.entity],
+    );
     assert.equal(indicator.type, "state-icon");
     assert.equal(indicator.icon, "mdi:triangle");
     assert.equal(indicator.state_color, true);
@@ -74,6 +122,59 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
   }
   assert.equal(content.card, pictureCard);
   assert.equal(pictureCard.hass, hass);
+});
+
+test("draws the compressor arrow with a curved rear and follows its state", () => {
+  const FlowArrow = customElementsRegistry["scandinavia-flow-arrow"];
+  const arrow = new FlowArrow();
+  arrow.setConfig({
+    entity: "binary_sensor.vp_drift_kp1",
+    title: "Kompressor 1",
+  });
+  assert.match(arrow.innerHTML, /Q-2 12 3 20 L23 14 L23 10 Z/);
+  assert.equal(arrow["aria-label"], "Kompressor 1");
+  assert.equal(arrow.style.width, "2.6%");
+  assert.equal(arrow.style.aspectRatio, "1");
+
+  arrow.hass = {
+    states: { "binary_sensor.vp_drift_kp1": { state: "on" } },
+  };
+  assert.equal(arrow.style.color, "#4caf50");
+  arrow.hass = {
+    states: { "binary_sensor.vp_drift_kp1": { state: "off" } },
+  };
+  assert.equal(arrow.style.color, "#808080");
+});
+
+test("colors the heater background green on, transparent off, and amber when unknown", () => {
+  const HeaterIndicator = customElementsRegistry["scandinavia-heater-indicator"];
+  const indicator = new HeaterIndicator();
+  indicator.setConfig({
+    entity: "binary_sensor.vp_ts1_elpatron1",
+    title: "Elpatron 1",
+  });
+  indicator.hass = {
+    states: { "binary_sensor.vp_ts1_elpatron1": { state: "on" } },
+  };
+  assert.equal(indicator.style.backgroundColor, "#4caf50");
+  assert.equal(indicator["aria-label"], "Elpatron 1: i drift");
+  indicator.hass = {
+    states: { "binary_sensor.vp_ts1_elpatron1": { state: "off" } },
+  };
+  assert.equal(indicator.style.backgroundColor, "transparent");
+  assert.equal(indicator["aria-label"], "Elpatron 1: av");
+  indicator.hass = {
+    states: { "binary_sensor.vp_ts1_elpatron1": { state: "unavailable" } },
+  };
+  assert.equal(indicator.style.backgroundColor, "#ffb74d");
+  assert.equal(indicator["aria-label"], "Elpatron 1: okänd");
+  indicator.hass = { states: {} };
+  assert.equal(indicator.style.backgroundColor, "#ffb74d");
+  let prevented = false;
+  indicator.onkeydown({ key: "Enter", preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(indicator.dispatchedEvent.type, "hass-more-info");
+  assert.equal(indicator.dispatchedEvent.detail.entityId, "binary_sensor.vp_ts1_elpatron1");
 });
 
 test("allows a custom image path and rejects invalid card configuration", async () => {

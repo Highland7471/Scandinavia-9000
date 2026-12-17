@@ -31,7 +31,10 @@ Reload the browser after installation or an update.
 
 The `custom:scandinavia-heat-pump-card` displays the bundled CCVPRO 2 diagram
 with current temperatures and operating indicators. Pump arrows match the
-diagram direction and turn green while running or gray while inactive:
+diagram direction and turn green while running or gray while inactive. The
+compressor indicator uses a wider, curved arrow. The electric heater's
+background is green while running, retains its original light gray while off,
+and turns amber when its status is unknown:
 
 ```yaml
 type: custom:scandinavia-heat-pump-card

@@ -22,7 +22,10 @@ Ladda om webbläsaren efter installation eller uppdatering.
 
 Lägg till kortet på valfri dashboardvy för att visa värmepumpsbilden med de
 aktuella driftvärdena och statusindikatorerna. Pumppilarna följer
-riktningen i schemat och är gröna vid drift, grå när pumpen står stilla:
+riktningen i schemat och är gröna vid drift, grå när pumpen står stilla.
+Kompressorns indikator har en bredare pil med rundad bakkant. Elpatronens
+bakgrund är grön vid drift, behåller bildens ljusgrå färg när den är av och
+blir gulorange när dess status är okänd:
 
 ```yaml
 type: custom:scandinavia-heat-pump-card

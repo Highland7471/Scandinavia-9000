@@ -8,7 +8,7 @@ const pumpStateIcon = (entity, title, left, top, rotate) => ({
   style: {
     left,
     top,
-    rotate,
+    transform: `translate(-50%, -50%) rotate(${rotate})`,
     "--mdc-icon-size": "10px",
     "--state-binary_sensor-on-color": "#4caf50",
     "--state-binary_sensor-off-color": "#808080",
@@ -34,8 +34,9 @@ const HEAT_PUMP_ELEMENTS = [
   },
   {
     entity: "binary_sensor.vp_drift_kp1",
-    style: { left: "36%", top: "36%" },
-    type: "state-icon",
+    title: "Kompressor 1",
+    type: "custom:scandinavia-flow-arrow",
+    style: { left: "36.59%", top: "35.82%" },
   },
   {
     entity: "sensor.vp_ut_tmp",
@@ -74,8 +75,9 @@ const HEAT_PUMP_ELEMENTS = [
   },
   {
     entity: "binary_sensor.vp_ts1_elpatron1",
-    style: { left: "49%", top: "35%" },
-    type: "state-icon",
+    title: "Elpatron 1",
+    style: { left: "48.80%", top: "35.76%" },
+    type: "custom:scandinavia-heater-indicator",
   },
   {
     entity: "binary_sensor.vp_vxv_vvb",
@@ -86,8 +88,8 @@ const HEAT_PUMP_ELEMENTS = [
     ...pumpStateIcon(
       "binary_sensor.vp_rad_shunt1_cp",
       "Radiatorpump",
-      "86%",
-      "17%",
+      "85.68%",
+      "17.01%",
       "90deg",
     ),
   },
@@ -95,8 +97,8 @@ const HEAT_PUMP_ELEMENTS = [
     ...pumpStateIcon(
       "binary_sensor.vp_cp_kbp1_on",
       "Köldbärarpump",
-      "21%",
-      "53%",
+      "20.96%",
+      "52.96%",
       "270deg",
     ),
   },
@@ -104,8 +106,8 @@ const HEAT_PUMP_ELEMENTS = [
     ...pumpStateIcon(
       "binary_sensor.vp_cp",
       "Värmepumpens cirkulationspump",
-      "55%",
-      "36%",
+      "54.95%",
+      "35.82%",
       "90deg",
     ),
   },
@@ -115,6 +117,67 @@ const HEAT_PUMP_ELEMENTS = [
     type: "state-label",
   },
 ];
+
+class ScandinaviaFlowArrow extends HTMLElement {
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error("Flödespilens entitet måste anges.");
+    }
+    this.config = config;
+    this.style.display = "block";
+    this.style.width = "2.6%";
+    this.style.aspectRatio = "1";
+    this.innerHTML = `
+      <svg viewBox="0 0 24 24" style="display:block;width:100%;height:100%" aria-hidden="true">
+        <path d="M3 4 Q-2 12 3 20 L23 14 L23 10 Z" fill="currentColor"></path>
+      </svg>`;
+    this.setAttribute("aria-label", config.title || config.entity);
+  }
+
+  set hass(hass) {
+    if (!this.config) return;
+    const state = hass.states[this.config.entity];
+    this.style.color = state && state.state === "on" ? "#4caf50" : "#808080";
+  }
+}
+
+class ScandinaviaHeaterIndicator extends HTMLElement {
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error("Elpatronens entitet måste anges.");
+    }
+    this.config = config;
+    this.style.display = "block";
+    this.style.width = "2.34%";
+    this.style.aspectRatio = "1";
+    this.style.mixBlendMode = "multiply";
+    this.setAttribute("role", "button");
+    this.tabIndex = 0;
+    this.onclick = () => {
+      this.dispatchEvent(new CustomEvent("hass-more-info", {
+        detail: { entityId: this.config.entity },
+        bubbles: true,
+        composed: true,
+      }));
+    };
+    this.onkeydown = (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.click();
+      }
+    };
+  }
+
+  set hass(hass) {
+    if (!this.config) return;
+    const state = hass.states[this.config.entity]?.state;
+    const status = state === "on" ? "i drift" : state === "off" ? "av" : "okänd";
+    this.style.backgroundColor =
+      state === "on" ? "#4caf50" : state === "off" ? "transparent" : "#ffb74d";
+    this.setAttribute("aria-label", `${this.config.title || this.config.entity}: ${status}`);
+    this.setAttribute("title", `${this.config.title || this.config.entity}: ${status}`);
+  }
+}
 
 class ScandinaviaHeatPumpCard extends HTMLElement {
   setConfig(config) {
@@ -171,6 +234,8 @@ class ScandinaviaHeatPumpCard extends HTMLElement {
   }
 }
 
+customElements.define("scandinavia-flow-arrow", ScandinaviaFlowArrow);
+customElements.define("scandinavia-heater-indicator", ScandinaviaHeaterIndicator);
 customElements.define("scandinavia-heat-pump-card", ScandinaviaHeatPumpCard);
 window.customCards = window.customCards || [];
 window.customCards.push({
