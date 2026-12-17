@@ -1,5 +1,19 @@
 const HEAT_PUMP_IMAGE = "/heat_pump_curve_optimizer/heat-pump-diagram.jpg";
 
+const pumpStateIcon = (entity, title, left, top) => ({
+  entity,
+  title,
+  icon: "mdi:triangle",
+  state_color: true,
+  style: {
+    left,
+    top,
+    "--mdc-icon-size": "14px",
+    "--state-binary_sensor-on-color": "#4caf50",
+  },
+  type: "state-icon",
+});
+
 const HEAT_PUMP_ELEMENTS = [
   {
     entity: "sensor.vp_vvb_tank_tmp",
@@ -67,19 +81,28 @@ const HEAT_PUMP_ELEMENTS = [
     type: "state-icon",
   },
   {
-    entity: "binary_sensor.vp_rad_shunt1_cp",
-    style: { left: "86%", top: "17%" },
-    type: "state-icon",
+    ...pumpStateIcon(
+      "binary_sensor.vp_rad_shunt1_cp",
+      "Radiatorpump",
+      "86%",
+      "17%",
+    ),
   },
   {
-    entity: "binary_sensor.vp_cp_kbp1_on",
-    style: { left: "21%", top: "53%" },
-    type: "state-icon",
+    ...pumpStateIcon(
+      "binary_sensor.vp_cp_kbp1_on",
+      "Köldbärarpump",
+      "21%",
+      "53%",
+    ),
   },
   {
-    entity: "binary_sensor.vp_cp",
-    style: { left: "55%", top: "35%" },
-    type: "state-icon",
+    ...pumpStateIcon(
+      "binary_sensor.vp_cp",
+      "Värmepumpens cirkulationspump",
+      "55%",
+      "35%",
+    ),
   },
   {
     entity: "sensor.vp_varme_sekundar_fl_bor",

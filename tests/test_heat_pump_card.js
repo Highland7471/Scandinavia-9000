@@ -50,6 +50,24 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
       "binary_sensor.vp_cp", "sensor.vp_varme_sekundar_fl_bor",
     ],
   );
+  const pumpIndicators = createdConfig.elements.filter((element) =>
+    [
+      "binary_sensor.vp_rad_shunt1_cp",
+      "binary_sensor.vp_cp_kbp1_on",
+      "binary_sensor.vp_cp",
+    ].includes(element.entity)
+  );
+  assert.equal(pumpIndicators.length, 3);
+  for (const indicator of pumpIndicators) {
+    assert.equal(indicator.type, "state-icon");
+    assert.equal(indicator.icon, "mdi:triangle");
+    assert.equal(indicator.state_color, true);
+    assert.equal(indicator.style["--mdc-icon-size"], "14px");
+    assert.equal(
+      indicator.style["--state-binary_sensor-on-color"],
+      "#4caf50",
+    );
+  }
   assert.equal(content.card, pictureCard);
   assert.equal(pictureCard.hass, hass);
 });
