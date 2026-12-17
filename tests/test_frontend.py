@@ -75,7 +75,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         self.hass = hass
         self.assertTrue(await self.module.async_setup(hass, {}))
         views = [call.args[0] for call in hass.http.register_view.call_args_list]
-        self.assertEqual(len(views), 4)
+        self.assertEqual(len(views), 6)
         for view in views:
             self.assertFalse(view.requires_auth)
         app = web.Application()
@@ -90,6 +90,8 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         self.controls_url = f"http://127.0.0.1:{port}{self.module.CONTROLS_CARD_URL}"
         self.alarm_url = f"http://127.0.0.1:{port}{self.module.ALARM_CARD_URL}"
         self.runtime_url = f"http://127.0.0.1:{port}{self.module.RUNTIME_CARD_URL}"
+        self.heat_pump_card_url = f"http://127.0.0.1:{port}{self.module.HEAT_PUMP_CARD_URL}"
+        self.heat_pump_image_url = f"http://127.0.0.1:{port}{self.module.HEAT_PUMP_IMAGE_URL}"
         self.client = ClientSession()
 
     async def test_migrates_existing_resource_without_duplicate(self):
@@ -105,7 +107,8 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         self.resources.async_create_item.assert_has_awaits(
             [call({"url": self.module.CONTROLS_CARD_URL, "res_type": "module"}),
              call({"url": self.module.ALARM_CARD_URL, "res_type": "module"}),
-             call({"url": self.module.RUNTIME_CARD_URL, "res_type": "module"})]
+             call({"url": self.module.RUNTIME_CARD_URL, "res_type": "module"}),
+             call({"url": self.module.HEAT_PUMP_CARD_URL, "res_type": "module"})]
         )
 
     async def test_registers_new_resource_once(self):
@@ -115,6 +118,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
                 call({"url": self.module.CONTROLS_CARD_URL, "res_type": "module"}),
                 call({"url": self.module.ALARM_CARD_URL, "res_type": "module"}),
                 call({"url": self.module.RUNTIME_CARD_URL, "res_type": "module"}),
+                call({"url": self.module.HEAT_PUMP_CARD_URL, "res_type": "module"}),
             ],
             any_order=False,
         )
@@ -124,6 +128,7 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
             {"id": "controls", "url": self.module.CONTROLS_CARD_URL, "type": "module"},
             {"id": "alarm", "url": self.module.ALARM_CARD_URL, "type": "module"},
             {"id": "runtime", "url": self.module.RUNTIME_CARD_URL, "type": "module"},
+            {"id": "heat-pump", "url": self.module.HEAT_PUMP_CARD_URL, "type": "module"},
         ]
         await self.module.async_setup(self.hass, {})
         self.resources.async_create_item.assert_not_awaited()
@@ -140,7 +145,8 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         self.resources.async_create_item.assert_has_awaits(
             [call({"url": self.module.CONTROLS_CARD_URL, "res_type": "module"}),
              call({"url": self.module.ALARM_CARD_URL, "res_type": "module"}),
-             call({"url": self.module.RUNTIME_CARD_URL, "res_type": "module"})]
+             call({"url": self.module.RUNTIME_CARD_URL, "res_type": "module"}),
+             call({"url": self.module.HEAT_PUMP_CARD_URL, "res_type": "module"})]
         )
         self.resources.async_update_item.assert_not_awaited()
 
@@ -179,6 +185,20 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(response.headers["Cache-Control"], "no-cache")
             self.assertIn("class ScandinaviaRuntimeCard", await response.text())
+
+    async def test_serves_heat_pump_card_and_bundled_diagram(self):
+        async with self.client.get(self.heat_pump_card_url) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-cache")
+            self.assertIn("class ScandinaviaHeatPumpCard", await response.text())
+        async with self.client.get(self.heat_pump_image_url) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-cache")
+            self.assertEqual(response.content_type, "image/jpeg")
+            self.assertEqual(
+                await response.read(),
+                (ROOT / "heat-pump-diagram.jpg").read_bytes(),
+            )
 
     async def test_updated_card_is_served_on_revalidation(self):
         with tempfile.TemporaryDirectory() as directory:

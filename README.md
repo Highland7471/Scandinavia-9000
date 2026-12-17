@@ -16,14 +16,25 @@ Copy `custom_components/heat_pump_curve_optimizer` to Home Assistant's
 Then add **Scandinavia 9000** under Settings > Devices & services.
 Alternatively, add this repository as a custom HACS integration.
 
-The dashboard cards are bundled with the integration and update with it. In
-storage mode, the integration registers all four card resources automatically and
-replaces an existing `/local/varmekurva-card.js` resource. With YAML resources,
-register `/heat_pump_curve_optimizer/varmekurva-card.js`,
+The dashboard cards and the heat-pump diagram image are bundled with the
+integration and update with it. In storage mode, the integration registers all
+five card resources automatically and replaces an existing
+`/local/varmekurva-card.js` resource. With YAML resources, register
+`/heat_pump_curve_optimizer/varmekurva-card.js`,
 `/heat_pump_curve_optimizer/varmekurva-controls-card.js`,
-`/heat_pump_curve_optimizer/alarm-card.js`, and
-`/heat_pump_curve_optimizer/runtime-card.js` as JavaScript modules.
+`/heat_pump_curve_optimizer/alarm-card.js`,
+`/heat_pump_curve_optimizer/runtime-card.js`, and
+`/heat_pump_curve_optimizer/heat-pump-card.js` as JavaScript modules. The
+diagram image is served by the integration at
+`/heat_pump_curve_optimizer/heat-pump-diagram.jpg`.
 Reload the browser after installation or an update.
+
+The `custom:scandinavia-heat-pump-card` displays the bundled CCVPRO 2 diagram
+with current temperatures and operating indicators:
+
+```yaml
+type: custom:scandinavia-heat-pump-card
+```
 
 Select one or more room thermostats, an outdoor temperature sensor, an actual
 supply temperature sensor, the curve setting at 0 °C outdoor and the curve's

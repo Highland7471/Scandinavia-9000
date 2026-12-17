@@ -24,6 +24,8 @@ CARD_URL = "/heat_pump_curve_optimizer/varmekurva-card.js"
 CONTROLS_CARD_URL = "/heat_pump_curve_optimizer/varmekurva-controls-card.js"
 ALARM_CARD_URL = "/heat_pump_curve_optimizer/alarm-card.js"
 RUNTIME_CARD_URL = "/heat_pump_curve_optimizer/runtime-card.js"
+HEAT_PUMP_CARD_URL = "/heat_pump_curve_optimizer/heat-pump-card.js"
+HEAT_PUMP_IMAGE_URL = "/heat_pump_curve_optimizer/heat-pump-diagram.jpg"
 LEGACY_CARD_URL = "/local/varmekurva-card.js"
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,6 +87,36 @@ class RuntimeCardView(HomeAssistantView):
         )
 
 
+class HeatPumpCardView(HomeAssistantView):
+    """Serve the bundled heat pump diagram card."""
+
+    url = HEAT_PUMP_CARD_URL
+    name = "heat_pump_curve_optimizer:heat_pump_card"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.FileResponse:
+        """Serve the current card and require browsers to revalidate it."""
+        return web.FileResponse(
+            Path(__file__).parent / "heat-pump-card.js",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+
+class HeatPumpImageView(HomeAssistantView):
+    """Serve the diagram used by the bundled heat pump card."""
+
+    url = HEAT_PUMP_IMAGE_URL
+    name = "heat_pump_curve_optimizer:heat_pump_image"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.FileResponse:
+        """Serve the bundled diagram and require browsers to revalidate it."""
+        return web.FileResponse(
+            Path(__file__).parent / "heat-pump-diagram.jpg",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the bundled dashboard cards once per Home Assistant process."""
     hass.data.setdefault(DOMAIN, {})["_yaml_modbus_endpoints"] = {
@@ -96,14 +128,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(VarmekurvaControlsCardView())
     hass.http.register_view(AlarmCardView())
     hass.http.register_view(RuntimeCardView())
+    hass.http.register_view(HeatPumpCardView())
+    hass.http.register_view(HeatPumpImageView())
     lovelace = hass.data[LOVELACE_DATA]
     resources = lovelace.resources
     if lovelace.resource_mode != MODE_STORAGE or not isinstance(
         resources, ResourceStorageCollection
     ):
         _LOGGER.warning(
-            "Register the card resources %s, %s, %s and %s in Lovelace YAML",
+            "Register the card resources %s, %s, %s, %s and %s in Lovelace YAML",
             CARD_URL, CONTROLS_CARD_URL, ALARM_CARD_URL, RUNTIME_CARD_URL,
+            HEAT_PUMP_CARD_URL,
         )
         return True
 
@@ -118,6 +153,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (CONTROLS_CARD_URL, None),
         (ALARM_CARD_URL, None),
         (RUNTIME_CARD_URL, None),
+        (HEAT_PUMP_CARD_URL, None),
     ):
         items = resources.async_items()
         current = [item for item in items if matches(item, path)]

@@ -6,13 +6,26 @@ bevarar den manuella inställningen av radiatorstopp. Den fungerar även med and
 använder reglersystemet CCVPRO 2 System 1, förutsatt att nödvändiga temperaturer,
 kurvvärden och termostatdata finns som entiteter i Home Assistant.
 
-Värmekurvekortet, reglagekortet och larmkortet följer med integrationens
-uppdateringar. I lagringsläge registreras resurserna automatiskt och en
-befintlig `/local/varmekurva-card.js` ersätts. Om resurserna hanteras i YAML
-registreras JavaScript-modulerna `/heat_pump_curve_optimizer/varmekurva-card.js`
-`/heat_pump_curve_optimizer/varmekurva-controls-card.js` och
-`/heat_pump_curve_optimizer/alarm-card.js` där i stället.
+Dashboardkorten och värmepumpsbilden följer med integrationens uppdateringar.
+I lagringsläge registreras de fem kortresurserna automatiskt och en befintlig
+`/local/varmekurva-card.js` ersätts. Om resurserna hanteras i YAML registreras
+JavaScript-modulerna `/heat_pump_curve_optimizer/varmekurva-card.js`,
+`/heat_pump_curve_optimizer/varmekurva-controls-card.js`,
+`/heat_pump_curve_optimizer/alarm-card.js`,
+`/heat_pump_curve_optimizer/runtime-card.js` och
+`/heat_pump_curve_optimizer/heat-pump-card.js` där i stället.
+Värmepumpsbilden serveras automatiskt på
+`/heat_pump_curve_optimizer/heat-pump-diagram.jpg`.
 Ladda om webbläsaren efter installation eller uppdatering.
+
+### Värmepumpsschema
+
+Lägg till kortet på valfri dashboardvy för att visa värmepumpsbilden med de
+aktuella driftvärdena och statusindikatorerna:
+
+```yaml
+type: custom:scandinavia-heat-pump-card
+```
 
 1. Öppna **Inställningar → Enheter och tjänster** i Home Assistant.
 2. Lägg till **Scandinavia 9000**, eller välj **Konfigurera** för en
