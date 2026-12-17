@@ -25,7 +25,9 @@ aktuella driftvärdena och statusindikatorerna. Pumppilarna följer
 riktningen i schemat och är gröna vid drift, grå när pumpen står stilla.
 Kompressorns indikator har en bredare pil med rundad bakkant. Elpatronens
 bakgrund är grön vid drift, behåller bildens ljusgrå färg när den är av och
-blir gulorange när dess status är okänd:
+blir gulorange när dess status är okänd. Växelventilens nedre triangel är
+grön när den är på och den övre när den är av; vid okänd status är ingen
+triangel grön:
 
 ```yaml
 type: custom:scandinavia-heat-pump-card

@@ -34,7 +34,9 @@ with current temperatures and operating indicators. Pump arrows match the
 diagram direction and turn green while running or gray while inactive. The
 compressor indicator uses a wider, curved arrow. The electric heater's
 background is green while running, retains its original light gray while off,
-and turns amber when its status is unknown:
+and turns amber when its status is unknown. The hot-water diverter valve shows
+the lower triangle in green when on and the upper one when off; neither is
+green if the state is unknown:
 
 ```yaml
 type: custom:scandinavia-heat-pump-card

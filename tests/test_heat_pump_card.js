@@ -86,6 +86,14 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
     [heaterIndicator.style.left, heaterIndicator.style.top],
     ["48.80%", "35.76%"],
   );
+  const valveIndicator = createdConfig.elements.find((element) =>
+    element.entity === "binary_sensor.vp_vxv_vvb"
+  );
+  assert.equal(valveIndicator.type, "custom:scandinavia-valve-indicator");
+  assert.deepEqual(
+    [valveIndicator.style.left, valveIndicator.style.top],
+    ["60.03%", "35.76%"],
+  );
   const pumpIndicators = createdConfig.elements.filter((element) =>
     [
       "binary_sensor.vp_rad_shunt1_cp",
@@ -116,7 +124,7 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
     assert.equal(indicator.type, "state-icon");
     assert.equal(indicator.icon, "mdi:triangle");
     assert.equal(indicator.state_color, true);
-    assert.equal(indicator.style["--mdc-icon-size"], "10px");
+    assert.equal(indicator.style["--mdc-icon-size"], "12px");
     assert.equal(indicator.style["--state-binary_sensor-on-color"], "#4caf50");
     assert.equal(indicator.style["--state-binary_sensor-off-color"], "#808080");
   }
@@ -199,6 +207,30 @@ test("colors the heater background green on, transparent off, and amber when unk
   assert.equal(prevented, true);
   assert.equal(indicator.dispatchedEvent.type, "hass-more-info");
   assert.equal(indicator.dispatchedEvent.detail.entityId, "binary_sensor.vp_ts1_elpatron1");
+});
+
+test("colors the lower valve triangle when on and the upper one when off", () => {
+  const ValveIndicator = customElementsRegistry["scandinavia-valve-indicator"];
+  const indicator = new ValveIndicator();
+  indicator.setConfig({
+    entity: "binary_sensor.vp_vxv_vvb",
+    title: "Växelventil varmvatten",
+  });
+  indicator.hass = { states: { "binary_sensor.vp_vxv_vvb": { state: "on" } } };
+  assert.equal(indicator.style["--valve-lower-color"], "#4caf50");
+  assert.equal(indicator.style["--valve-upper-color"], "transparent");
+  indicator.hass = { states: { "binary_sensor.vp_vxv_vvb": { state: "off" } } };
+  assert.equal(indicator.style["--valve-upper-color"], "#4caf50");
+  assert.equal(indicator.style["--valve-lower-color"], "transparent");
+  indicator.hass = { states: { "binary_sensor.vp_vxv_vvb": { state: "unavailable" } } };
+  assert.equal(indicator.style["--valve-upper-color"], "transparent");
+  assert.equal(indicator.style["--valve-lower-color"], "transparent");
+  assert.equal(indicator["aria-label"], "Växelventil varmvatten: okänd");
+  indicator.hass = { states: {} };
+  assert.equal(indicator.style["--valve-upper-color"], "transparent");
+  assert.equal(indicator.style["--valve-lower-color"], "transparent");
+  indicator.click();
+  assert.equal(indicator.dispatchedEvent.detail.entityId, "binary_sensor.vp_vxv_vvb");
 });
 
 test("allows a custom image path and rejects invalid card configuration", async () => {

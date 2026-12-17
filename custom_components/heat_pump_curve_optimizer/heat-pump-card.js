@@ -9,7 +9,7 @@ const pumpStateIcon = (entity, title, left, top, rotate) => ({
     left,
     top,
     transform: `translate(-50%, -50%) rotate(${rotate})`,
-    "--mdc-icon-size": "10px",
+    "--mdc-icon-size": "12px",
     "--state-binary_sensor-on-color": "#4caf50",
     "--state-binary_sensor-off-color": "#808080",
   },
@@ -81,8 +81,9 @@ const HEAT_PUMP_ELEMENTS = [
   },
   {
     entity: "binary_sensor.vp_vxv_vvb",
-    style: { left: "61%", top: "36%" },
-    type: "state-icon",
+    title: "Växelventil varmvatten",
+    style: { left: "60.03%", top: "35.76%" },
+    type: "custom:scandinavia-valve-indicator",
   },
   {
     ...pumpStateIcon(
@@ -184,6 +185,35 @@ class ScandinaviaHeaterIndicator extends HTMLElement {
   }
 }
 
+class ScandinaviaValveIndicator extends HTMLElement {
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error("Växelventilens entitet måste anges.");
+    }
+    this.config = config;
+    this.style.display = "block";
+    this.style.width = "1.30%";
+    this.style.aspectRatio = "2 / 3";
+    this.innerHTML = `
+      <svg viewBox="0 0 20 30" style="display:block;width:100%;height:100%;mix-blend-mode:multiply" aria-hidden="true">
+        <polygon points="4.5,3 15.5,3 10,13" fill="var(--valve-upper-color, transparent)"></polygon>
+        <polygon points="10,17 4.5,27.5 15.5,27.5" fill="var(--valve-lower-color, transparent)"></polygon>
+      </svg>
+      <span aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100%,24px);height:max(100%,24px);background:transparent"></span>`;
+    enableEntityMoreInfo(this);
+  }
+
+  set hass(hass) {
+    if (!this.config) return;
+    const state = hass.states[this.config.entity]?.state;
+    this.style.setProperty("--valve-upper-color", state === "off" ? "#4caf50" : "transparent");
+    this.style.setProperty("--valve-lower-color", state === "on" ? "#4caf50" : "transparent");
+    const status = state === "on" ? "på" : state === "off" ? "av" : "okänd";
+    this.setAttribute("aria-label", `${this.config.title || this.config.entity}: ${status}`);
+    this.setAttribute("title", `${this.config.title || this.config.entity}: ${status}`);
+  }
+}
+
 class ScandinaviaHeatPumpCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config !== "object" || Array.isArray(config)) {
@@ -241,6 +271,7 @@ class ScandinaviaHeatPumpCard extends HTMLElement {
 
 customElements.define("scandinavia-flow-arrow", ScandinaviaFlowArrow);
 customElements.define("scandinavia-heater-indicator", ScandinaviaHeaterIndicator);
+customElements.define("scandinavia-valve-indicator", ScandinaviaValveIndicator);
 customElements.define("scandinavia-heat-pump-card", ScandinaviaHeatPumpCard);
 window.customCards = window.customCards || [];
 window.customCards.push({
