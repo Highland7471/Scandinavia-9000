@@ -30,7 +30,8 @@ diagram image is served by the integration at
 Reload the browser after installation or an update.
 
 The `custom:scandinavia-heat-pump-card` displays the bundled CCVPRO 2 diagram
-with current temperatures and operating indicators:
+with current temperatures and operating indicators. Pump arrows match the
+diagram direction and turn green while running or gray while inactive:
 
 ```yaml
 type: custom:scandinavia-heat-pump-card

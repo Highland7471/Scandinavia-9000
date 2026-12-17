@@ -1,6 +1,6 @@
 const HEAT_PUMP_IMAGE = "/heat_pump_curve_optimizer/heat-pump-diagram.jpg";
 
-const pumpStateIcon = (entity, title, left, top) => ({
+const pumpStateIcon = (entity, title, left, top, rotate) => ({
   entity,
   title,
   icon: "mdi:triangle",
@@ -8,8 +8,10 @@ const pumpStateIcon = (entity, title, left, top) => ({
   style: {
     left,
     top,
-    "--mdc-icon-size": "14px",
+    rotate,
+    "--mdc-icon-size": "10px",
     "--state-binary_sensor-on-color": "#4caf50",
+    "--state-binary_sensor-off-color": "#808080",
   },
   type: "state-icon",
 });
@@ -86,6 +88,7 @@ const HEAT_PUMP_ELEMENTS = [
       "Radiatorpump",
       "86%",
       "17%",
+      "90deg",
     ),
   },
   {
@@ -94,6 +97,7 @@ const HEAT_PUMP_ELEMENTS = [
       "Köldbärarpump",
       "21%",
       "53%",
+      "270deg",
     ),
   },
   {
@@ -101,7 +105,8 @@ const HEAT_PUMP_ELEMENTS = [
       "binary_sensor.vp_cp",
       "Värmepumpens cirkulationspump",
       "55%",
-      "35%",
+      "36%",
+      "90deg",
     ),
   },
   {

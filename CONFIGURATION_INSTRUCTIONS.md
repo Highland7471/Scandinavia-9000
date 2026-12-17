@@ -21,7 +21,8 @@ Ladda om webbläsaren efter installation eller uppdatering.
 ### Värmepumpsschema
 
 Lägg till kortet på valfri dashboardvy för att visa värmepumpsbilden med de
-aktuella driftvärdena och statusindikatorerna:
+aktuella driftvärdena och statusindikatorerna. Pumppilarna följer
+riktningen i schemat och är gröna vid drift, grå när pumpen står stilla:
 
 ```yaml
 type: custom:scandinavia-heat-pump-card

@@ -58,15 +58,19 @@ test("registers a card using the bundled diagram and live heat-pump entities", a
     ].includes(element.entity)
   );
   assert.equal(pumpIndicators.length, 3);
+  const expectedRotations = {
+    "binary_sensor.vp_rad_shunt1_cp": "90deg",
+    "binary_sensor.vp_cp_kbp1_on": "270deg",
+    "binary_sensor.vp_cp": "90deg",
+  };
   for (const indicator of pumpIndicators) {
+    assert.equal(indicator.style.rotate, expectedRotations[indicator.entity]);
     assert.equal(indicator.type, "state-icon");
     assert.equal(indicator.icon, "mdi:triangle");
     assert.equal(indicator.state_color, true);
-    assert.equal(indicator.style["--mdc-icon-size"], "14px");
-    assert.equal(
-      indicator.style["--state-binary_sensor-on-color"],
-      "#4caf50",
-    );
+    assert.equal(indicator.style["--mdc-icon-size"], "10px");
+    assert.equal(indicator.style["--state-binary_sensor-on-color"], "#4caf50");
+    assert.equal(indicator.style["--state-binary_sensor-off-color"], "#808080");
   }
   assert.equal(content.card, pictureCard);
   assert.equal(pictureCard.hass, hass);
