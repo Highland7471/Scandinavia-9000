@@ -118,6 +118,24 @@ const HEAT_PUMP_ELEMENTS = [
   },
 ];
 
+const enableEntityMoreInfo = (element) => {
+  element.setAttribute("role", "button");
+  element.tabIndex = 0;
+  element.onclick = () => {
+    element.dispatchEvent(new CustomEvent("hass-more-info", {
+      detail: { entityId: element.config.entity },
+      bubbles: true,
+      composed: true,
+    }));
+  };
+  element.onkeydown = (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      element.click();
+    }
+  };
+};
+
 class ScandinaviaFlowArrow extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity) {
@@ -132,6 +150,7 @@ class ScandinaviaFlowArrow extends HTMLElement {
         <path d="M3 4 Q-2 12 3 20 L23 14 L23 10 Z" fill="currentColor"></path>
       </svg>`;
     this.setAttribute("aria-label", config.title || config.entity);
+    enableEntityMoreInfo(this);
   }
 
   set hass(hass) {
@@ -151,21 +170,7 @@ class ScandinaviaHeaterIndicator extends HTMLElement {
     this.style.width = "2.34%";
     this.style.aspectRatio = "1";
     this.style.mixBlendMode = "multiply";
-    this.setAttribute("role", "button");
-    this.tabIndex = 0;
-    this.onclick = () => {
-      this.dispatchEvent(new CustomEvent("hass-more-info", {
-        detail: { entityId: this.config.entity },
-        bubbles: true,
-        composed: true,
-      }));
-    };
-    this.onkeydown = (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        this.click();
-      }
-    };
+    enableEntityMoreInfo(this);
   }
 
   set hass(hass) {

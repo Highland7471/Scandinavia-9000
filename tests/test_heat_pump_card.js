@@ -146,6 +146,30 @@ test("draws the compressor arrow with a curved rear and follows its state", () =
   assert.equal(arrow.style.color, "#808080");
 });
 
+test("opens compressor more-info by click and keyboard", () => {
+  const FlowArrow = customElementsRegistry["scandinavia-flow-arrow"];
+  const arrow = new FlowArrow();
+  arrow.setConfig({
+    entity: "binary_sensor.vp_drift_kp1",
+    title: "Kompressor 1",
+  });
+  assert.equal(arrow.role, "button");
+  assert.equal(arrow.tabIndex, 0);
+
+  arrow.click();
+  assert.equal(arrow.dispatchedEvent.type, "hass-more-info");
+  assert.equal(arrow.dispatchedEvent.detail.entityId, "binary_sensor.vp_drift_kp1");
+  assert.equal(arrow.dispatchedEvent.bubbles, true);
+  assert.equal(arrow.dispatchedEvent.composed, true);
+  for (const key of ["Enter", " "]) {
+    arrow.dispatchedEvent = undefined;
+    let prevented = false;
+    arrow.onkeydown({ key, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(arrow.dispatchedEvent.detail.entityId, "binary_sensor.vp_drift_kp1");
+  }
+});
+
 test("colors the heater background green on, transparent off, and amber when unknown", () => {
   const HeaterIndicator = customElementsRegistry["scandinavia-heater-indicator"];
   const indicator = new HeaterIndicator();
