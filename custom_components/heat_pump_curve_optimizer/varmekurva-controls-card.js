@@ -1,6 +1,7 @@
 class VarmekurvaControlsCard extends HTMLElement {
   setConfig(config = {}) {
     this.config = config;
+    this._hasRendered = false;
     this._controlIds = {
       slope: config.lutning_control || "number.vp_vs1_kurva_lutning",
       level: config.niva_control || "number.vp_vs1_kurva_rum_niva",
@@ -17,7 +18,35 @@ class VarmekurvaControlsCard extends HTMLElement {
       { entityId: this._controlIds.slope, label: "Kurvlutning vid 0 °C" },
       { entityId: this._controlIds.level, label: "Rumsnivå / parallellförskjutning" },
     ].filter(({ entityId }) => hass.states[entityId]);
-    this.render(controls);
+    if (!this._hasRendered || !this.updateControls(controls)) {
+      this.render(controls);
+    }
+  }
+
+  updateControls(controls) {
+    const forms = [...this.shadowRoot.querySelectorAll("form.curve-control")];
+    if (forms.length !== controls.length ||
+        forms.some((form, index) => form.dataset.entityId !== controls[index].entityId)) {
+      return false;
+    }
+    for (const [index, form] of forms.entries()) {
+      const { entityId } = controls[index];
+      const entity = this._hass.states[entityId];
+      const attrs = entity.attributes || {};
+      const unavailable = ["unknown", "unavailable"].includes(entity.state);
+      const input = form.querySelector("input");
+      const button = form.querySelector("button");
+      const output = form.querySelector("output");
+      const value = this._pendingControlValues[entityId] ?? entity.state;
+      input.min = attrs.min;
+      input.max = attrs.max;
+      input.step = attrs.step;
+      input.disabled = unavailable;
+      if (input.value !== String(value)) input.value = value;
+      button.disabled = unavailable || this._savingControlIds?.has(entityId);
+      output.textContent = this._writeMessages[entityId] || "";
+    }
+    return true;
   }
 
   async writeCurveControl(entityId, value) {
@@ -86,6 +115,7 @@ class VarmekurvaControlsCard extends HTMLElement {
           ? "<p>Skrivningen bekräftas genom återläsning från värmepumpen.</p>" : ""}
       </ha-card>`;
     this.bindControls();
+    this._hasRendered = true;
   }
 
   bindControls() {
@@ -100,6 +130,8 @@ class VarmekurvaControlsCard extends HTMLElement {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         button.disabled = true;
+        this._savingControlIds ??= new Set();
+        this._savingControlIds.add(entityId);
         this._writeMessages[entityId] = "Skickar och verifierar…";
         output.textContent = this._writeMessages[entityId];
         try {
@@ -109,7 +141,10 @@ class VarmekurvaControlsCard extends HTMLElement {
           this._writeMessages[entityId] = `Sparandet misslyckades: ${error.message}`;
         } finally {
           delete this._pendingControlValues[entityId];
-          button.disabled = false;
+          this._savingControlIds.delete(entityId);
+          button.disabled = ["unknown", "unavailable"].includes(
+            this._hass.states[entityId]?.state,
+          );
           output.textContent = this._writeMessages[entityId];
           this.hass = this._hass;
         }

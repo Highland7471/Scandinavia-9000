@@ -2,7 +2,12 @@ const assert = require("node:assert/strict");
 
 global.HTMLElement = class {
   attachShadow() {
-    this.shadowRoot = { querySelectorAll: () => [] };
+    let html = "";
+    this.shadowRoot = {
+      get innerHTML() { return html; },
+      set innerHTML(value) { html = value; },
+      querySelectorAll: () => [],
+    };
   }
 };
 let Card;
@@ -63,6 +68,33 @@ assert.match(card.shadowRoot.innerHTML, /step="0.1"/);
     /inte tillgängligt/,
   );
   assert.equal(calls.length, 1);
+
+  const slopeInput = { value: "43", min: "30", max: "50", step: "1", disabled: false };
+  const levelInput = { value: "20", min: "15", max: "25", step: "0.1", disabled: false };
+  const controls = [
+    ["number.vp_vs1_kurva_lutning", slopeInput],
+    ["number.vp_vs1_kurva_rum_niva", levelInput],
+  ].map(([entityId, input]) => {
+    const button = { disabled: false };
+    const output = { textContent: "" };
+    return {
+      dataset: { entityId },
+      querySelector: (selector) => ({
+        input, button, output,
+      }[selector === "input" ? "input" : selector === "button" ? "button" : "output"]),
+    };
+  });
+  const cardHtml = card.shadowRoot.innerHTML;
+  card.shadowRoot.querySelectorAll = () => controls;
+  card._pendingControlValues["number.vp_vs1_kurva_lutning"] = "43";
+  states["number.vp_vs1_kurva_lutning"].state = "44";
+  card.hass = {
+    states,
+    callService: async (...args) => { calls.push(args); },
+  };
+  assert.equal(card.shadowRoot.innerHTML, cardHtml);
+  assert.equal(slopeInput.value, "43");
+  assert.equal(slopeInput.max, 50);
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;
