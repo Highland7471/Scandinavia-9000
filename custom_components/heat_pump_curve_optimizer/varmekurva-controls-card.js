@@ -6,6 +6,11 @@ class VarmekurvaControlsCard extends HTMLElement {
       slope: config.lutning_control || "number.vp_vs1_kurva_lutning",
       level: config.niva_control || "number.vp_vs1_kurva_rum_niva",
     };
+    this._controlLabels = {
+      slope: "Kurvlutning vid 0 °C",
+      level: "Rumsnivå / parallellförskjutning",
+    };
+    this._title = "Manuella kurvinställningar";
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
@@ -14,10 +19,9 @@ class VarmekurvaControlsCard extends HTMLElement {
     this._hass = hass;
     this._writeMessages ??= {};
     this._pendingControlValues ??= {};
-    const controls = [
-      { entityId: this._controlIds.slope, label: "Kurvlutning vid 0 °C" },
-      { entityId: this._controlIds.level, label: "Rumsnivå / parallellförskjutning" },
-    ].filter(({ entityId }) => hass.states[entityId]);
+    const controls = Object.entries(this._controlIds)
+      .map(([key, entityId]) => ({ entityId, label: this._controlLabels[key] }))
+      .filter(({ entityId }) => this._showMissingControls || hass.states[entityId]);
     if (!this._hasRendered || !this.updateControls(controls)) {
       this.render(controls);
     }
@@ -32,12 +36,12 @@ class VarmekurvaControlsCard extends HTMLElement {
     for (const [index, form] of forms.entries()) {
       const { entityId } = controls[index];
       const entity = this._hass.states[entityId];
-      const attrs = entity.attributes || {};
-      const unavailable = ["unknown", "unavailable"].includes(entity.state);
+      const attrs = entity?.attributes || {};
+      const unavailable = !entity || ["unknown", "unavailable"].includes(entity.state);
       const input = form.querySelector("input");
       const button = form.querySelector("button");
       const output = form.querySelector("output");
-      const value = this._pendingControlValues[entityId] ?? entity.state;
+      const value = this._pendingControlValues[entityId] ?? entity?.state ?? "";
       input.min = attrs.min;
       input.max = attrs.max;
       input.step = attrs.step;
@@ -84,8 +88,8 @@ class VarmekurvaControlsCard extends HTMLElement {
       ? controls.map(({ entityId, label }) => {
         const entity = this._hass.states[entityId];
         const attrs = entity?.attributes || {};
-        const unavailable = ["unknown", "unavailable"].includes(entity.state);
-        const value = this._pendingControlValues[entityId] ?? entity.state;
+        const unavailable = !entity || ["unknown", "unavailable"].includes(entity.state);
+        const value = this._pendingControlValues[entityId] ?? entity?.state ?? "";
         return `<form class="curve-control" data-entity-id="${escapeHtml(entityId)}">
           <label>${escapeHtml(label)}</label>
           <input type="number" aria-label="${escapeHtml(label)}"
@@ -109,8 +113,12 @@ class VarmekurvaControlsCard extends HTMLElement {
         .curve-control output { flex-basis: 100%; color: var(--secondary-text-color); font-size: 12px; }
       </style>
       <ha-card>
-        <h2>Manuella kurvinställningar</h2>
+        <h2>${escapeHtml(this._title)}</h2>
         ${controlsHtml}
+        ${controls.some(({ entityId }) => !this._hass.states[entityId])
+          ? "<p>Ett eller flera reglage saknas. Kontrollera direkt Modbus och integrationens version.</p>" : ""}
+        ${this._showMissingControls
+          ? "<p>Skrivning till knäckpunkterna är ännu inte verifierad på en fysisk värmepump.</p>" : ""}
         ${controls.length
           ? "<p>Skrivningen bekräftas genom återläsning från värmepumpen.</p>" : ""}
       </ha-card>`;
@@ -135,6 +143,7 @@ class VarmekurvaControlsCard extends HTMLElement {
         this._writeMessages[entityId] = "Skickar och verifierar…";
         output.textContent = this._writeMessages[entityId];
         try {
+          if (input.value.trim() === "") throw new Error("Ange ett värde.");
           await this.writeCurveControl(entityId, Number(input.value));
           this._writeMessages[entityId] = "Sparat och verifierat.";
         } catch (error) {
@@ -157,11 +166,44 @@ class VarmekurvaControlsCard extends HTMLElement {
 
 customElements.define("varmekurva-controls-card", VarmekurvaControlsCard);
 
+class VarmekurvaBreakpointsCard extends VarmekurvaControlsCard {
+  setConfig(config = {}) {
+    super.setConfig(config);
+    this._title = "Manuella knäckpunkter";
+    this._showMissingControls = true;
+    this._controlIds = {
+      m30: config.m30_control || "number.vp_vs1_kurva_m30",
+      m20: config.m20_control || "number.vp_vs1_kurva_m20",
+      m10: config.m10_control || "number.vp_vs1_kurva_m10",
+      pm0: config.pm0_control || "number.vp_vs1_kurva_pm0",
+      p6: config.p6_control || "number.vp_vs1_kurva_p6",
+      p12: config.p12_control || "number.vp_vs1_kurva_p12",
+    };
+    this._controlLabels = {
+      m30: "−30 °C ute",
+      m20: "−20 °C ute",
+      m10: "−10 °C ute",
+      pm0: "0 °C ute",
+      p6: "+6 °C ute",
+      p12: "+12 °C ute",
+    };
+  }
+
+  getCardSize() { return 5; }
+}
+
+customElements.define("varmekurva-breakpoints-card", VarmekurvaBreakpointsCard);
+
 if (typeof window !== "undefined") {
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: "varmekurva-controls-card",
     name: "Scandinavia 9000 manuella kurvreglage",
     description: "Separat kort för manuell, verifierad inställning av värmekurvan.",
+  });
+  window.customCards.push({
+    type: "varmekurva-breakpoints-card",
+    name: "Scandinavia 9000 knäckpunkter",
+    description: "Manuell inställning av värmekurvans sex knäckpunkter.",
   });
 }

@@ -91,4 +91,10 @@ REGISTERS = (*SENSORS, *BINARY_SENSORS)
 CURVE_CONTROL_LIMITS = {
     "VP_VS1_KURVA_LUTNING": (30.0, 50.0, 1.0),
     "VP_VS1_KURVA_RUM_NIVA": (15.0, 25.0, 0.1),
+    "VP_VS1_KURVA_M30": (-5.0, 5.0, 0.1),
+    "VP_VS1_KURVA_M20": (-5.0, 5.0, 0.1),
+    "VP_VS1_KURVA_M10": (-5.0, 5.0, 0.1),
+    "VP_VS1_KURVA_PM0": (-5.0, 5.0, 0.1),
+    "VP_VS1_KURVA_P6": (-5.0, 5.0, 0.1),
+    "VP_VS1_KURVA_P12": (-5.0, 5.0, 0.1),
 }

@@ -401,7 +401,10 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
             ("VP_VS1_KURVA_RUM_NIVA", 14.9),
             ("VP_VS1_KURVA_RUM_NIVA", 25.1),
             ("VP_VS1_KURVA_RUM_NIVA", 20.05),
-            ("VP_VS1_KURVA_M30", 1),
+            ("VP_VS1_KURVA_M30", -5.1),
+            ("VP_VS1_KURVA_P12", 5.1),
+            ("VP_VS1_KURVA_PM0", 0.05),
+            ("VP_VS1_UNKNOWN", 1),
             ("VP_VS1_KURVA_LUTNING", float("nan")),
         ):
             with self.subTest(name=name, value=value), self.assertRaises(HomeAssistantError):
@@ -410,6 +413,38 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(HomeAssistantError, "no confirmed current reading"):
             await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_LUTNING", 43)
         self.assertEqual(self.requests, [])
+
+    async def test_breakpoints_write_signed_values_and_verify_each_register(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        for name, address in (
+            ("VP_VS1_KURVA_M30", 844),
+            ("VP_VS1_KURVA_M20", 845),
+            ("VP_VS1_KURVA_M10", 846),
+            ("VP_VS1_KURVA_PM0", 847),
+            ("VP_VS1_KURVA_P6", 848),
+            ("VP_VS1_KURVA_P12", 849),
+        ):
+            for value, raw in ((-5.0, 65486), (-0.1, 65535), (0.0, 0), (5.0, 50)):
+                with self.subTest(name=name, value=value):
+                    self.requests.clear()
+                    await self.coordinator.async_set_curve_setting(name, value)
+                    self.assertEqual(self.requests, [(16, address, 1, 127), (3, address, 1, 127)])
+                    self.assertEqual(self.curve_values[address], raw)
+                    self.assertEqual(self.coordinator.data[name], value)
+
+    async def test_breakpoint_requires_a_reading_and_reports_unconfirmed_write(self):
+        self.coordinator.data = await self.coordinator._async_update_data()
+        self.coordinator.data["VP_VS1_KURVA_PM0"] = None
+        self.requests.clear()
+        with self.assertRaisesRegex(HomeAssistantError, "no confirmed current reading"):
+            await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_PM0", -1)
+        self.assertEqual(self.requests, [])
+        self.coordinator.data["VP_VS1_KURVA_PM0"] = 0
+        self.failed_readback_address = 847
+        with self.assertRaisesRegex(HomeAssistantError, "Check the current value"):
+            await self.coordinator.async_set_curve_setting("VP_VS1_KURVA_PM0", -1)
+        self.assertIsNone(self.coordinator.data["VP_VS1_KURVA_PM0"])
+        self.assertEqual(self.requests, [(16, 847, 1, 127), (3, 847, 1, 127)])
 
     async def test_curve_readback_failure_marks_only_control_unavailable(self):
         self.coordinator.data = await self.coordinator._async_update_data()
@@ -444,8 +479,8 @@ class ModbusTests(unittest.IsolatedAsyncioTestCase):
         await climate.async_setup_entry(hass, entry, entities.extend)
         await number.async_setup_entry(hass, entry, entities.extend)
         pump_entities = entities[2:]  # The first two are the existing recommendation sensors.
-        self.assertEqual(len(pump_entities), 38 + 109)
-        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 38 + 109)
+        self.assertEqual(len(pump_entities), 44 + 109)
+        self.assertEqual(len({entity._attr_unique_id for entity in pump_entities}), 44 + 109)
         alarm = next(entity for entity in pump_entities if entity.entity_id == "binary_sensor.vp_larm_101")
         self.assertTrue(alarm.is_on)
         self.assertEqual(alarm._attr_extra_state_attributes["alarm_category"], "A")

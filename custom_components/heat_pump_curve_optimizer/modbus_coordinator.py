@@ -166,7 +166,7 @@ class ModbusCoordinator(DataUpdateCoordinator[dict[str, float | int | bool | Non
                 )
             try:
                 await self._connect()
-                raw = round(value / register.scale)
+                raw = round(value / register.scale) & 0xFFFF
                 result = await self.client.write_registers(
                     register.address, [raw], device_id=self.device_address,
                 )

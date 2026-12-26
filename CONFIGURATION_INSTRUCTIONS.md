@@ -83,6 +83,21 @@ kurvrekommendation ändras först vid nästa rekommendationsberäkning. Attribut
 `issues` beskriver dess indata. `rooms` och historikens täckning innehåller de
 senast uppdaterade värdena.
 
+### Manuella knäckpunkter
+
+Med direkt Modbus kan ett separat kort läggas till:
+
+```yaml
+type: custom:varmekurva-breakpoints-card
+```
+
+Kortet visar justeringen vid −30, −20, −10, 0, +6 och +12 °C utomhus. Varje
+punkt sparas separat och återläses från pumpen. Tillåtna värden är −5 till
++5 °C i steg om 0,1 °C: intervallet följer manualen och steget registerskalan.
+Att registren är skrivbara och hur pumpen interpolerar mellan punkterna är ännu
+inte verifierat på en fysisk värmepump. Kortet ändrar inte diagrammets kurvor
+eller rekommendationen och skriver inget förrän du trycker på **Spara**.
+
 Äldre konfigurationer behöver kompletteras med de nya valen under
 **Konfigurera**. Gamla inställningar för automatisk styrning används inte.
 

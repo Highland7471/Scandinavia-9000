@@ -10,13 +10,14 @@ global.HTMLElement = class {
     };
   }
 };
-let Card;
-global.customElements = { define: (_name, card) => { Card = card; } };
+const cards = {};
+global.customElements = { define: (name, card) => { cards[name] = card; } };
 global.window = { customCards: [] };
 require("../custom_components/heat_pump_curve_optimizer/varmekurva-controls-card.js");
 assert.equal(global.window.customCards[0].type, "varmekurva-controls-card");
+assert.equal(global.window.customCards[1].type, "varmekurva-breakpoints-card");
 
-const card = new Card();
+const card = new cards["varmekurva-controls-card"]();
 card.setConfig({});
 const calls = [];
 const states = {
@@ -95,6 +96,27 @@ assert.match(card.shadowRoot.innerHTML, /step="0.1"/);
   assert.equal(card.shadowRoot.innerHTML, cardHtml);
   assert.equal(slopeInput.value, "43");
   assert.equal(slopeInput.max, 50);
+
+  const breakpointCard = new cards["varmekurva-breakpoints-card"]();
+  breakpointCard.setConfig({});
+  const breakpointStates = {};
+  for (const id of Object.values(breakpointCard._controlIds)) {
+    breakpointStates[id] = { state: "0.0", attributes: { min: -5, max: 5, step: 0.1 } };
+  }
+  delete breakpointStates["number.vp_vs1_kurva_m30"];
+  breakpointCard.hass = {
+    states: breakpointStates,
+    callService: async (...args) => { calls.push(args); },
+  };
+  assert.match(breakpointCard.shadowRoot.innerHTML, /Manuella knäckpunkter/);
+  assert.match(breakpointCard.shadowRoot.innerHTML, /reglage saknas/);
+  assert.equal((breakpointCard.shadowRoot.innerHTML.match(/class="curve-control"/g) || []).length, 6);
+  await breakpointCard.writeCurveControl("number.vp_vs1_kurva_pm0", -1.5);
+  assert.deepEqual(calls.at(-1), [
+    "number", "set_value", { entity_id: "number.vp_vs1_kurva_pm0", value: -1.5 },
+  ]);
+  await assert.rejects(breakpointCard.writeCurveControl("number.vp_vs1_kurva_pm0", -5.1), /mellan -5 och 5/);
+  await assert.rejects(breakpointCard.writeCurveControl("number.vp_vs1_kurva_m30", 1), /inte tillgängligt/);
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

@@ -167,6 +167,21 @@ automatic curve adjustment is performed.
 type: custom:varmekurva-controls-card
 ```
 
+For the six individual curve corrections, add a separate card:
+
+```yaml
+type: custom:varmekurva-breakpoints-card
+```
+
+In direct Modbus mode it exposes the existing holding registers 844–849 at
+−30, −20, −10, 0, +6 and +12 °C outdoor. Each correction is saved separately
+and verified by reading the register back. The integration limits corrections
+to −5…+5 °C in 0.1 °C steps; the range follows the manual and the step follows
+the register scale. Register writability and the precise effect of corrections
+between points have not been verified on a physical pump. This card does not
+change the plotted curve or the automatic recommendation, and it does not
+write anything until Save is pressed.
+
 Before enabling direct mode, back up the YAML, remove **only the pump's hub**
 (`Varmepump`, including its climate, sensors and binary sensors), check the
 Home Assistant configuration, and restart. Keep the separate electricity
